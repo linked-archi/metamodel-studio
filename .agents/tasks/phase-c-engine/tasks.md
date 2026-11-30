@@ -38,3 +38,7 @@
 - [x] `@linked.archi/metamodel-engine@0.1.0`, SHA-256
   `328a554f70590a8cbb7f8d089346122def2278b322a5b57e4f7e132993bf3540`, passes the public npm dry
   run and all 32 kernel checks in the installed-archive consumer.
+
+The [Studio README](../../../README.md#publish-the-shared-engine) documents the engine's npm
+release steps and identifies the standalone Studio artifacts published by the tag workflow.
+The 2026-11-30 engine repack matches the reviewed archive byte for byte.

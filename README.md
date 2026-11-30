@@ -315,8 +315,29 @@ and `lint` exports over the same engine the standalone Studio uses. Install the 
 `npm install ./dist/linked.archi-metamodel-engine-0.1.0.tgz`. The package resolves N3 from its pinned
 dependency. Set `LA_STUDIO_ENGINE` to its installed `index.cjs` to run the Studio kernel suite on the archive.
 
-Use `npm run build:engine -- --public-npm /path/to/release` to prepare an engine archive for public npm.
-Its staged manifest specifies the registry and public access. The command creates the archive locally.
+### Publish the shared engine
+
+The engine release version is in `packages/engine/package.json`. From the reviewed source, use
+the Studio lockfile and prepare the public archive.
+
+```sh
+npm ci
+npm run build:engine -- --public-npm dist/npm
+shasum -a 256 dist/npm/linked.archi-metamodel-engine-0.1.0.tgz
+```
+
+Install the archive in a clean consumer and run the Studio kernel checks with `LA_STUDIO_ENGINE`
+pointing to its installed `index.cjs`. Record the source revision and digest. After approval,
+publish the exact archive with an account that can publish in `@linked.archi`.
+
+```sh
+npm login --scope=@linked.archi --registry=https://registry.npmjs.org/
+npm publish ./dist/npm/linked.archi-metamodel-engine-0.1.0.tgz --ignore-scripts --access public \
+  --registry=https://registry.npmjs.org/
+```
+
+Download that exact version from npm, compare the archive digest and repeat the kernel checks
+on a clean registry install. The engine is the eighth package in the Phase C release order.
 
 ## Releases and the demo
 
@@ -325,7 +346,7 @@ Three GitHub Actions workflows, in `.github/workflows/`:
 | Workflow | Runs on | Does |
 |---|---|---|
 | `ci.yml` | every push to `main`, every pull request | the Node and Python checks, the command line, the build, and the kernel checks |
-| `release.yml` | a tag `v<major>.<minor>.<patch>` | both packages at the tag's version, attached to a GitHub release with generated notes; then the demo |
+| `release.yml` | a tag `v<major>.<minor>.<patch>` | the standalone Studio's npm tarball and zip at the tag's version, attached to a GitHub release with generated notes, followed by the demo |
 | `demo.yml` | each release, and by hand | the page on GitHub Pages, with the release's two files under `packages/`; by hand, a development build of the branch chosen |
 
 `package.json`'s `version` is the next release's. To release, tag and push the tag, then set

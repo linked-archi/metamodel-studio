@@ -23,6 +23,21 @@
 - [x] `npm test` (49), the Python tests (13), `npm run test:kernel` (32) and the page's checks (19) pass
 - [x] Kernel 0.1.6 published (the kernel's `RELEASING.md`), on npm since 2026-12-03
 
+## The kernel's 0.1.5, repacked again — 2026-11-30 (SReq 9.5, SD-7)
+
+la-gram installs the kernel's `0.1.5` repacked on 2026-11-30: validation after an edit validates what the edit can
+change, not the whole model for an edit's stamps (the kernel's KD-21); property suggestions read the model by pattern
+(KD-22); unloading a metamodel no longer reads the model back (KD-23); ArchiMate 3.2's
+`BusinessProcessOwnershipShape` reordered, the same findings; a model's graphs hold what the converters put in them,
+its folders in the model graph (KD-24); a large batch of quads loads at once (KD-25). The studio follows it onto the
+same bytes.
+
+- [x] The archive in `tests/kernel/`, SHA-256 `efdcd00e…`, as the kernel's `tasks.md` records; it replaces
+  `67b7f31e…` (and `23db6fe2…` and `f1a2e60f…`, installed earlier the same day). `npm install ./tests/kernel/linked.archi-kernel-0.1.5.tgz`
+  changed only the lockfile's integrity
+- [x] `npm run fixtures -- --check`: the fixtures match the kernel's assets, so the templates are unchanged
+- [x] `npm test` (49) and `npm run test:kernel` (32) pass
+
 ## Phase C release scope, 2026-11-29
 
 - [x] Pack `@linked.archi/metamodel-engine@0.1.0` and install the shared `@linked.archi/kernel@0.1.5`.
@@ -255,6 +270,12 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
   is removed. The fixtures are its copies: its core ontology spells *realization* and *realized*, and the templates
   are unchanged. The open question of installing the kernel from a registry is gone. *package.json, ci.yml,
   fixtures/core*
+
+- **2026-11-30. The kernel checks on the kernel's 0.1.5, repacked again (SReq 9.5, SD-7).** The archive in
+  `tests/kernel/` is the one la-gram installs, with the kernel's validation after an edit, property suggestions and
+  unloading a metamodel made fast on a large model, and a model's graphs as the converters fill them. The fixtures
+  and the templates are unchanged. *tests/kernel,
+  tests/studio.test.js*
 
 - **2026-11-29** — Prepared the engine for the `@linked.archi` npm organization and ran the Studio
   and packed-engine checks with both packages in that scope.
