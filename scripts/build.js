@@ -64,7 +64,7 @@ function npmPackage(version, out) {
   const stage = path.join(out, "package");
   for (const rel of PKG.files.concat(["README.md", "LICENSE"])) copyInto(rel.replace(/\/$/, ""), stage);
   const manifest = { name: PKG.name, version };
-  for (const k of ["description", "license", "private", "homepage", "repository", "main", "bin", "files", "engines"]) {
+  for (const k of ["description", "license", "private", "homepage", "repository", "main", "imports", "bin", "files", "engines"]) {
     if (PKG[k] !== undefined) manifest[k] = PKG[k];
   }
   fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify(manifest, null, 2) + "\n");

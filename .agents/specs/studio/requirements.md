@@ -4,7 +4,7 @@
 
 The studio designs a Linked.Archi metamodel and generates its semantic asset set. These requirements say what it
 guarantees its users and the tools that read its output: la-gram and the Linked.Archi workspace, both through
-`@linked-archi/kernel`. Numbers are SReq n.m and are stable: a requirement taken out keeps its number, marked
+`@linked.archi/kernel`. Numbers are SReq n.m and are stable: a requirement taken out keeps its number, marked
 *withdrawn*.
 
 ## Glossary
@@ -20,6 +20,7 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
   ArchiMate 4.0's Domain and Aspect. The palette grouping names the dimensions a palette groups by.
 - **Row.** In a tree, an item under one of its parents. An item with two parents has two rows.
 - **Base.** A language a project extends or tailors, named by one of its imports: ArchiMate 4.0 for Cloud Platform.
+- **Pin.** The version of its base an import names: the base's manifest, language version and versioned ontology.
 
 ---
 
@@ -125,7 +126,7 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
 
 ### Requirement 9: Agreement with the kernel
 
-1. A generated set loads through `@linked-archi/kernel` from the documents alone, every document named by the
+1. A generated set loads through `@linked.archi/kernel` from the documents alone, every document named by the
    manifest loaded.
 2. The kernel reads, for each element type, the shape and colours the project gives it; for each relationship type,
    its line style, both line ends and colour; the proposal orders with their members in order; for each
@@ -136,15 +137,20 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
 4. Importing the published ArchiMate 4.0 and generating it again keeps, as the kernel reads them, every element
    type's shape, every relationship type's line and ends, all its proposal orders, and its palette: the sections,
    their order and the order of the types in each, and the order of the relationship types.
-5. These checks run with `npm run test:kernel` after `npm install`. Until `@linked-archi/kernel` is published (its
-   K02), they run where the kernel's tarball is (`../linked-archi-kernel`), not in CI.
+5. These checks run with `npm run test:kernel` after `npm install`, locally and in CI. Until `@linked.archi/kernel`
+   is published (its K02), they install the kernel's archive from `tests/kernel/`, the one la-gram and the workspace
+   install.
+6. A form's field whose path names a property of another vocabulary, which the set does not declare
+   (`https://schema.org/about`), is a property la-gram offers for the form's types when one is added — under *For
+   ‹type›*, required when the field's minimum count is 1 or more — and offers for no other type through the form
+   (SReq 13.2).
 
 ### Requirement 10: Where it runs
 
 1. The browser app runs from disk or a static host, with no build and no server, and keeps the project in the
    browser's local storage.
 2. The command line runs the same engine under Node with no packages installed.
-3. Project files of formats `linked-archi-metamodel-studio/1` and `/2` open and are migrated to `/3`.
+3. Project files of formats `linked-archi-metamodel-studio/1`, `/2` and `/3` open and are migrated to `/4`.
 4. A link opens a starting point: `?template=<key>` after the page's address. On a first visit it is the project
    opened, and kept. Over a project kept from before, it replaces it without asking only when that project is a
    starting point as it came; otherwise only when the visitor agrees, and Undo brings the project back. The
@@ -193,8 +199,8 @@ from the keyboard.
 A metamodel that extends or tailors another shows that other one, its base, beside its own concepts.
 
 1. The bases of a project are the languages its imports name whose documents the studio has: ArchiMate 4.0, which it
-   carries, and any other whose documents were loaded in that browser. The project itself does not change: it names
-   its bases by their namespaces, as before.
+   carries, and any other whose documents were loaded in that browser. The project names its bases by their
+   namespaces, and may pin one to a version (12.7).
 2. The trees of element and relationship types show a base's types, read only, with the project's own types under
    the ones they specialize; a base branch with none of the project's types starts folded, and the base can be hidden.
    The pickers, the rules matrix (on request) and the viewpoints' concepts offer a base's types too.
@@ -204,5 +210,27 @@ A metamodel that extends or tailors another shows that other one, its base, besi
 4. A type's relations name the categories it has in a base's taxonomy, through the base types it is or specializes,
    and the taxonomy page shows each base's taxonomy, read only, with the project's types in those categories.
 5. The checks say when a reference into a base names nothing it defines, or names a type of the wrong kind.
-6. The Overview says, for each import, whether the studio shows it, and loads the documents of one it does not
-   carry. Those documents stay in that browser.
+6. The Overview shows the base for each import and loads another base from files or its published manifest
+   URL. The manifest supplies the ontology and taxonomy IRIs. Loaded base data stays in that browser.
+7. An import may pin its base: the base's manifest IRI, its language version and its versioned ontology IRI (SD-21).
+   The generated ontology then imports that versioned ontology in place of the namespace, and the manifest requires
+   the base by those three, with its namespace and prefix; nothing of the base is written. Import restores the pin.
+   For a pinned import the studio shows only a base whose manifest and ontology say the same three, and the checks
+   say when the pinned version is not loaded. The Overview can pin the version of the base it shows.
+
+### Requirement 13: What the workspace's forms need
+
+A project says how the workspace's forms show its types (A4, after the platform's S01).
+
+1. Element types and taxonomy categories may have labels in several languages, each written as a language-tagged
+   `skos:prefLabel`. The label the page edits is the project's language's; import keeps the others.
+2. A project may define property groups, each with an id, labels by language and an order, and forms, each with an
+   id, the types it applies to and its fields. A field names its path, and may give names by language, a group, an
+   order, a datatype, a class or a nested form, and a minimum and a maximum count.
+3. They are written in the shapes document as SHACL: a group as an `sh:PropertyGroup`, a form as an `sh:NodeShape`
+   with `sh:targetClass` and an `sh:property` for each field (SD-22). Import reads them back.
+4. Renaming or deleting a concept updates the forms that name it.
+5. The checks say when a field names an unknown group or form, an order or a count is not a number of its kind, a
+   field has both a datatype and a class or a nested form, or a project with forms ships no shapes document.
+6. The Forms page edits groups, shapes and their fields. Renaming a group or a nested form updates its field
+   references. The generated Turtle and the project keep the same terms.

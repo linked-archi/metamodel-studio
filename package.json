@@ -10,6 +10,9 @@
     "url": "git+https://github.com/linked-archi/metamodel-studio.git"
   },
   "main": "index.js",
+  "imports": {
+    "#studio-n3": "./js/n3-node.js"
+  },
   "bin": {
     "la-studio": "scripts/cli.js"
   },
@@ -30,6 +33,7 @@
     "test:kernel": "vitest --run --config tests/kernel/vitest.config.mjs",
     "test:ui": "node --test tests/ui/",
     "build": "node scripts/build.js",
+    "build:engine": "node scripts/pack-engine.js",
     "templates": "node scripts/build-templates.js",
     "fixtures": "node scripts/sync-fixtures.mjs",
     "serve": "node scripts/cli.js serve"
@@ -38,8 +42,9 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@linked-archi/kernel": "file:../linked-archi-kernel/linked-archi-kernel-0.0.0.tgz",
+    "@linked.archi/kernel": "file:tests/kernel/linked.archi-kernel-0.1.5.tgz",
     "playwright": "1.63.0",
+    "typescript": "5.9.3",
     "vitest": "^4.1.12"
   }
 }

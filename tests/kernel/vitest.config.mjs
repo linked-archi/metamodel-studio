@@ -8,6 +8,6 @@ export default {
     include: ['tests/kernel/**/*.test.mjs'],
     environment: 'node',
     testTimeout: 120_000,
-    server: { deps: { inline: ['@linked-archi/kernel'] } },
+    server: { deps: { inline: ['@linked.archi/kernel'] } },
   },
 };

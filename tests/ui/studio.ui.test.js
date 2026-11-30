@@ -4,6 +4,7 @@
 "use strict";
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("path");
 
 let playwright = null;
@@ -238,9 +239,9 @@ test("a category's stated type is edited on its page and written as rdfs:seeAlso
 });
 
 test("a base the studio does not bundle is loaded from its documents (SReq 12.6)", async (t) => {
-  const dir = path.join(__dirname, "..", "..", "node_modules", "@linked-archi", "kernel", "assets", "archimate3");
+  const dir = path.join(__dirname, "..", "..", "node_modules", "@linked.archi", "kernel", "assets", "archimate3");
   const files = ["archimate3.2-onto.ttl", "archimate3.2-tax.ttl"].map((f) => path.join(dir, f));
-  if (!require("fs").existsSync(files[0])) { t.skip("the kernel's ArchiMate 3.2 documents are not installed"); return; }
+  if (!fs.existsSync(files[0])) { t.skip("the kernel's ArchiMate 3.2 documents are not installed"); return; }
   if (!(await fresh(t, "cloudplatform"))) return;
   await go("overview");
   await page.locator("button", { hasText: "+ ArchiMate 3.2 (am:)" }).click();
@@ -251,6 +252,58 @@ test("a base the studio does not bundle is loaded from its documents (SReq 12.6)
   await page.locator(".base-status", { hasText: "ArchiMate 3.2, loaded in this browser" }).waitFor();
   await go("elements", "Microservice");
   assert.ok(await page.locator('[data-scope="elements"] .tv-row[data-id^="am:"]').count() > 0, "ArchiMate 3.2's types in the tree");
+});
+
+test("opening a pinned extension checks a base's exact version before using its types (A3)", async (t) => {
+  if (!(await fresh(t, "cloudplatform"))) return;
+  const p = await project();
+  const imp = p.meta.imports.find((i) => i.prefix === "am4");
+  const version = "4.0-fixture";
+  imp.base = {
+    metamodelIri: "https://meta.linked.archi/archimate4/metamodel#ArchiMate4",
+    version,
+    ontologyVersionIri: `https://meta.linked.archi/archimate4/onto/${version}#`,
+  };
+  await page.setInputFiles("#fileOpen", { name: "extension.studio.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(p)) });
+  await go("overview");
+  await page.getByRole("button", { name: `Load ${version} documents…` }).click();
+
+  const dir = path.join(__dirname, "..", "..", "fixtures", "archimate4");
+  const names = ["archimate4-onto.ttl", "archimate4-metamodel.ttl"];
+  await page.setInputFiles("#importFiles", names.map((name) => path.join(dir, name)));
+  await page.click("#importGo");
+  await page.getByText(`Choose the ontology and metamodel manifest for ${imp.base.metamodelIri} version ${version}.`).waitFor();
+
+  const urls = new Map([
+    ["/archimate4/metamodel", names[1]],
+    [`/archimate4/onto/${version}`, names[0]],
+    ["/archimate4/tax", "archimate4-tax.ttl"],
+  ]);
+  const fetched = new Set();
+  const route = "https://meta.linked.archi/archimate4/**";
+  await page.route(route, async (request) => {
+    const { pathname } = new URL(request.request().url());
+    const file = urls.get(pathname);
+    if (!file) return request.abort();
+    fetched.add(pathname);
+    const body = fs.readFileSync(path.join(dir, file), "utf8")
+      .replace(/\/4\.0#/g, `/${version}#`)
+      .replace(/(owl:versionInfo\s+)"4\.0"/g, `$1"${version}"`);
+    await request.fulfill({ body, headers: { "Content-Type": "text/turtle", "Access-Control-Allow-Origin": "*" } });
+  });
+  try {
+    await page.setInputFiles("#importFiles", []);
+    await page.locator("#importUrls").fill(imp.base.metamodelIri);
+    await page.click("#importGo");
+    await page.locator(".base-status", { hasText: "loaded in this browser" }).waitFor();
+    assert.deepEqual(fetched, new Set(urls.keys()));
+  } finally {
+    await page.unroute(route);
+  }
+  await page.reload();
+  await go("elements", "Microservice");
+  assert.ok(await page.locator('[data-scope="elements"] .tv-row[data-id="am4:ApplicationComponent"]').count() > 0);
+  assert.deepEqual((await project()).meta.imports.find((i) => i.prefix === "am4"), imp);
 });
 
 test("a link opens the starting point it names, and asks before replacing a changed project (SReq 10.4)", async (t) => {

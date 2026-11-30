@@ -11,18 +11,9 @@
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("./core.js"), loadN3());
+    module.exports = factory(require("./core.js"), require("#studio-n3"));
   } else {
     root.LAStudio = Object.assign(root.LAStudio || {}, { importer: factory(root.LAStudio.core, root.N3) });
-  }
-
-  function loadN3() {
-    const fs = require("fs");
-    const path = require("path");
-    const vm = require("vm");
-    const file = path.join(__dirname, "..", "vendor", "n3.min.js");
-    const code = fs.readFileSync(file, "utf8");
-    return vm.runInThisContext(`(function () {\n${code}\nreturn N3;\n})`, { filename: file })();
   }
 })(typeof self !== "undefined" ? self : this, function (core, N3) {
   "use strict";
@@ -109,6 +100,20 @@
     return g;
   }
 
+  /** For base authoring, a manifest URL is enough to find its ontology and taxonomy (SReq 12.6). */
+  function baseDocumentIris(document, definition) {
+    const graph = parseAll([document]);
+    const manifests = graph.subjects(RDF + "type", ARCH + "Metamodel").filter((iri) =>
+      (!definition.base || iri === definition.base.metamodelIri) &&
+      graph.iris(iri, ARCH + "modelConcepts").some((iri) => iri.replace(/#$/, "") === definition.namespace.replace(/#$/, "")));
+    const unique = [...new Set(manifests)];
+    if (unique.length !== 1) return [];
+    const manifest = unique[0];
+    const concepts = definition.base ? [definition.base.ontologyVersionIri] : graph.iris(manifest, ARCH + "modelConcepts");
+    const taxonomy = graph.iris(manifest, ARCH + "conceptClassification");
+    return [...new Set(concepts.concat(taxonomy).filter((iri) => /^https?:\/\//.test(iri)).map((iri) => iri.split("#", 1)[0]))];
+  }
+
   function nsOf(iri) {
     const i = Math.max(iri.lastIndexOf("#"), iri.lastIndexOf("/"));
     return iri.slice(0, i + 1);
@@ -117,6 +122,69 @@
   function localOf(iri) {
     const i = Math.max(iri.lastIndexOf("#"), iri.lastIndexOf("/"));
     return iri.slice(i + 1);
+  }
+
+  function localizedValues(g, subject, predicate) {
+    return Object.fromEntries(g.objects(subject, predicate)
+      .filter((o) => o.termType === "Literal")
+      .map((o) => [o.language, o.value]));
+  }
+
+  function preferredLabels(g, subject, lang, fallback) {
+    const primary = lang.toLowerCase();
+    let labels = localizedValues(g, subject, SKOS + "prefLabel");
+    if (!Object.keys(labels).length && fallback) labels = localizedValues(g, subject, fallback);
+    const label = labels[primary] || "";
+    delete labels[primary];
+    return Object.keys(labels).length ? { label, labels } : { label };
+  }
+
+  // Authored node shapes end in -Form. The older generated relationship and attribute shapes all end in Shape.
+  function formId(iri, shapeNs) {
+    const suffix = "-Form";
+    return iri.startsWith(shapeNs) && iri.endsWith(suffix) ? iri.slice(shapeNs.length, -suffix.length) : "";
+  }
+
+  function readForms(g, shapeNs, ref) {
+    const groupPrefix = shapeNs + "FormGroup-";
+    const groups = g.subjects(RDF + "type", SH + "PropertyGroup").filter((iri) => iri.startsWith(groupPrefix)).map((iri) => {
+      const labels = localizedValues(g, iri, RDFS + "label");
+      const order = g.text(iri, SH + "order");
+      return {
+        id: iri.slice(groupPrefix.length),
+        ...(Object.keys(labels).length ? { labels } : {}),
+        ...(order !== "" ? { order: Number(order) } : {}),
+      };
+    });
+    const nodes = g.subjects(RDF + "type", SH + "NodeShape").filter((iri) => formId(iri, shapeNs)).map((iri) => {
+      const fields = [];
+      for (const property of g.objects(iri, SH + "property")) {
+        const path = g.iris(property.value, SH + "path")[0];
+        if (!path) continue;
+        const field = { path: ref(path, "concept") };
+        const names = localizedValues(g, property.value, SH + "name");
+        if (Object.keys(names).length) field.names = names;
+        const group = g.iris(property.value, SH + "group")[0];
+        if (group && group.startsWith(groupPrefix)) field.group = group.slice(groupPrefix.length);
+        const node = formId(g.iris(property.value, SH + "node")[0] || "", shapeNs);
+        if (node) field.node = node;
+        for (const key of ["datatype", "class"]) {
+          const value = g.iris(property.value, SH + key)[0];
+          if (value) field[key] = ref(value, "concept");
+        }
+        for (const key of ["order", "minCount", "maxCount"]) {
+          const value = g.text(property.value, SH + key);
+          if (value !== "") field[key] = Number(value);
+        }
+        fields.push(field);
+      }
+      return {
+        id: formId(iri, shapeNs),
+        targetClasses: g.iris(iri, SH + "targetClass").map((iri) => ref(iri, "concept")),
+        fields,
+      };
+    });
+    return groups.length || nodes.length ? { groups, nodes } : null;
   }
 
   /** Classes reachable downward from `rootIri` through rdfs:subClassOf. */
@@ -133,8 +201,7 @@
   }
 
   /**
-   * documents: [{name, text}] Turtle. Returns {project, report}: the project, and what
-   * was found and what could not be mapped.
+   * documents: [{name, text}] Turtle. Returns the project, import report and its observed base identity (A3).
    */
   function importTurtle(documents, options) {
     const opts = options || {};
@@ -146,9 +213,23 @@
     const relClasses = subclassesOf(g, ARCH + "QualifiedRelationship");
     const elemClasses = subclassesOf(g, ARCH + "Element");
     for (const r of relClasses) elemClasses.delete(r);
+    const manifests = [...new Set(g.subjects(RDF + "type", ARCH + "Metamodel"))];
     const tally = new Map();
     for (const c of [...elemClasses, ...relClasses]) tally.set(nsOf(c), (tally.get(nsOf(c)) || 0) + 1);
     let ns = opts.namespace || "";
+    // An additions-only extension can specialize only classes from its base (SD-21).
+    // Use its manifest and ontology to identify the namespace before following the class hierarchy.
+    if (!ns && manifests.length === 1) {
+      const concepts = g.iris(manifests[0], ARCH + "modelConcepts");
+      if (concepts.length === 1) {
+        const ontology = g.subjects(RDF + "type", OWL + "Ontology")
+          .find(iri => iri.replace(/#$/, "") === concepts[0].replace(/#$/, ""));
+        if (ontology) {
+          ns = g.iris(ontology, VANN + "preferredNamespaceUri")[0] || g.text(ontology, VANN + "preferredNamespaceUri");
+          if (!ns) ns = /[#/]$/.test(concepts[0]) ? concepts[0] : concepts[0] + "#";
+        }
+      }
+    }
     if (!ns) {
       let best = 0;
       for (const [k, v] of tally) if (v > best && k !== ARCH) { best = v; ns = k; }
@@ -159,12 +240,36 @@
     const prefixFromVann = g.text(ontologyIri, VANN + "preferredNamespacePrefix");
     const prefixFromDecl = Object.keys(g.prefixes).find((p) => g.prefixes[p] === ns);
     const prefix = opts.prefix || prefixFromVann || prefixFromDecl || "mm";
+    const matchingManifests = manifests.filter((mm) => g.iris(mm, ARCH + "modelConcepts").some((o) => o === ns || o === ontologyIri));
+    const ownManifest = matchingManifests[0];
+    const manifest = ownManifest || (manifests.length === 1 ? manifests[0] : null);
 
     // ---- reference mapping: IRIs in our namespaces -> local ids, others -> CURIE
     const nsToPrefix = new Map();
     for (const [p, iri] of Object.entries(core.STD_PREFIXES)) nsToPrefix.set(iri, p);
     for (const [p, iri] of Object.entries(g.prefixes)) if (!nsToPrefix.has(iri)) nsToPrefix.set(iri, p);
     const usedImports = new Map();
+    const pinnedImports = new Map();
+    if (ownManifest) {
+      const importedOntologies = new Set(g.iris(ontologyIri, OWL + "imports"));
+      for (const requirement of g.objects(ownManifest, DCT + "requires")) {
+        const id = requirement.value;
+        const metamodelIri = g.iris(id, DCT + "isVersionOf")[0];
+        const ontologyVersionIri = g.iris(id, DCT + "source")[0];
+        const version = g.text(id, OWL + "versionInfo");
+        const namespace = g.text(id, VANN + "preferredNamespaceUri");
+        const importPrefix = g.text(id, VANN + "preferredNamespacePrefix");
+        if (!metamodelIri || !ontologyVersionIri || !version || !namespace || !importPrefix) continue;
+        const imp = { prefix: importPrefix, namespace, base: { metamodelIri, version, ontologyVersionIri } };
+        const problem = core.basePinProblem(imp);
+        if (problem) throw new Error(`Import ${imp.prefix}: ${problem}`);
+        if (!importedOntologies.has(ontologyVersionIri) || importedOntologies.has(namespace)) {
+          throw new Error(`Import ${imp.prefix}: the ontology must import ${ontologyVersionIri} in place of ${namespace}.`);
+        }
+        pinnedImports.set(importPrefix, imp);
+        nsToPrefix.set(namespace, importPrefix);
+      }
+    }
 
     const project = core.emptyProject();
     const m = project.meta;
@@ -217,7 +322,12 @@
     // do not reach arch:Element unless that language is loaded too: every other owl:Class in
     // the language namespace is an element type.
     for (const c of g.subjects(RDF + "type", OWL + "Class")) {
-      if (inNs(c) && !relClasses.has(c)) elemClasses.add(c);
+      if (!inNs(c)) continue;
+      if (g.iris(c, ARCH + "unqualifiedForm").length) {
+        relClasses.add(c);
+        elemClasses.delete(c);
+      }
+      if (!relClasses.has(c)) elemClasses.add(c);
     }
 
     // ---- elements
@@ -226,7 +336,7 @@
       const parents = g.iris(iri, RDFS + "subClassOf").map((p) => ref(p, "concept"));
       project.elements.push({
         id: iri.slice(ns.length),
-        label: g.text(iri, SKOS + "prefLabel", lang) || g.text(iri, RDFS + "label", lang),
+        ...preferredLabels(g, iri, lang, RDFS + "label"),
         altLabels: g.texts(iri, SKOS + "altLabel", lang),
         definition: g.text(iri, SKOS + "definition", lang) || g.text(iri, RDFS + "comment", lang),
         scopeNote: g.text(iri, SKOS + "scopeNote", lang),
@@ -309,8 +419,10 @@
     }
 
     // ---- attribute constraints from SHACL property shapes on the attribute's path
+    const shapeNs = own[prefix + "sh"];
     const attrById = new Map(project.attributes.map((a) => [a.id, a]));
     for (const shape of g.subjects(RDF + "type", SH + "NodeShape")) {
+      if (formId(shape, shapeNs)) continue;
       for (const prop of g.objects(shape, SH + "property")) {
         const path = g.iris(prop.value, SH + "path")[0];
         const a = path && inNs(path) ? attrById.get(path.slice(ns.length)) : null;
@@ -323,10 +435,8 @@
       }
     }
 
-    // ---- the manifest: found here, as it names the notation set and the proposal orders
-    const manifests = g.subjects(RDF + "type", ARCH + "Metamodel");
-    const manifest = manifests.find((mm) => g.iris(mm, ARCH + "modelConcepts").some((o) => o === ns || o === ontologyIri))
-      || (manifests.length === 1 ? manifests[0] : null);
+    const forms = readForms(g, shapeNs, ref);
+    if (forms) project.forms = forms;
 
     // ---- notation (SReq 7.2–7.3, SD-2, SD-3): core-vis terms, own shapes, and the studio's earlier terms
     const sets = g.subjects(RDF + "type", VIS + "NotationSet");
@@ -432,7 +542,7 @@
           concepts.find((other) => g.has(other, SKOS + "narrower", c));
         project.taxonomy.categories.push({
           id: core.LOCAL_NAME.test(id) ? id : core.toLocalName(localOf(c)),
-          label: g.text(c, SKOS + "prefLabel", lang),
+          ...preferredLabels(g, c, lang),
           definition: g.text(c, SKOS + "definition", lang),
           parent: broader ? catIds.get(broader) : "",
           standsFor: standsForOf(c),
@@ -547,7 +657,8 @@
 
     // The default name needs no saying (SD-10).
     if (m.notationSetName === `${m.name}StandardNotation`) m.notationSetName = "";
-    m.imports = [...usedImports].filter(([p]) => p !== prefix).map(([p, n]) => ({ prefix: p, namespace: n }));
+    m.imports = [...usedImports].filter(([p]) => p !== prefix && !pinnedImports.has(p))
+      .map(([p, n]) => ({ prefix: p, namespace: n })).concat([...pinnedImports.values()]);
     m.assets = {
       shapes: true,
       taxonomy: true,
@@ -563,8 +674,14 @@
       `Palette grouping: ${project.taxonomy.paletteGrouping.members.join(", ") || "none"}. Diagram group order: ${project.taxonomy.diagramGroupOrder.members.join(", ") || "none"}.`,
       `Notation: ${project.elements.filter((e) => e.notation && Object.keys(e.notation).length).length} element and ${project.relationships.filter((r) => r.style && Object.keys(r.style).length).length} relationship descriptors, ${project.shapes.length} own shapes.`,
     );
-    return { project: core.normalize(project), report };
+    const ontologyVersions = [...new Set(g.iris(ontologyIri, OWL + "versionIRI"))];
+    const manifestVersions = [...new Set(g.objects(ownManifest, OWL + "versionInfo")
+      .filter((o) => o.termType === "Literal").map((o) => o.value))];
+    const identity = matchingManifests.length === 1 && manifestVersions.length === 1 && ontologyVersions.length === 1
+      ? { metamodelIri: ownManifest, version: manifestVersions[0], ontologyVersionIri: ontologyVersions[0] }
+      : null;
+    return { project: core.normalize(project), report, identity };
   }
 
-  return { importTurtle, parseAll, N3 };
+  return { importTurtle, baseDocumentIris, parseAll, N3 };
 });

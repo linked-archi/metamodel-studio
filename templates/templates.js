@@ -5,7 +5,7 @@
   "label": "Blank metamodel",
   "description": "Start from nothing.",
   "project": {
-   "format": "linked-archi-metamodel-studio/3",
+   "format": "linked-archi-metamodel-studio/4",
    "meta": {
     "name": "MyMetamodel",
     "title": "My Metamodel",
@@ -73,7 +73,7 @@
   "label": "Cloud Platform (extends ArchiMate 4.0)",
   "description": "A small custom metamodel with complete relationship rules, taxonomy and viewpoints.",
   "project": {
-   "format": "linked-archi-metamodel-studio/3",
+   "format": "linked-archi-metamodel-studio/4",
    "meta": {
     "name": "CloudPlatform",
     "title": "Cloud Platform",
@@ -723,7 +723,7 @@
   "label": "ArchiMate 4.0",
   "description": "The published ArchiMate 4.0: element and relationship types, relationship rules, taxonomy, proposal orders, the Appendix C viewpoints and the notation.",
   "project": {
-   "format": "linked-archi-metamodel-studio/3",
+   "format": "linked-archi-metamodel-studio/4",
    "meta": {
     "name": "ArchiMate4",
     "title": "ArchiMate 4.0",
@@ -739,12 +739,12 @@
     "license": "",
     "description": "Linked.Archi ArchiMate ontology aligned to the ArchiMate 4.0 specification\n(the \"Hexagonion\"). ArchiMate 4.0 replaces the layer-based structure of 3.x with a\ndomain-based organization (Common, Business, Application, Technology, Strategy,\nMotivation, Implementation & Migration). Behavior elements that were previously\nduplicated per layer (e.g., BusinessProcess, ApplicationProcess, TechnologyProcess) are\nmerged into single cross-domain elements (Process, Function, Event, Service). New Common\nDomain elements (Role, Collaboration, Path) are introduced as generic, domain-independent\nconcepts. Each relationship class has as its skos:notation the letter the relationship tables of\nthe specification write it with (g aggregation, r realization, v serving …); composition, which\nthe 4.0 tables write as g too, keeps the c of the 3.2 tables. This is not an official Open Group\ndocument.",
     "created": "2026-04-19",
-    "modified": "2026-10-10",
+    "modified": "2026-11-27",
     "priorVersion": "https://meta.linked.archi/archimate3/onto/3.2#",
     "frameworkLabel": "ArchiMate",
     "scopeNote": "This namespace (archimate4/onto#) covers ArchiMate 4.x. It is separate\nfrom archimate3/onto# because the 3.2→4.0 transition introduced breaking metamodel\nchanges: layers were replaced by domains, many per-layer elements were merged into\ncross-domain equivalents, and several elements were removed entirely. The two namespaces\ncan coexist for migration purposes.",
     "historyNote": "4.0.0: Major revision from ArchiMate 3.2 to 4.0. Layers replaced by domains\n(Common, Business, Application, Technology, Strategy, Motivation, Implementation &\nMigration). Per-layer behavior elements (BusinessProcess, ApplicationProcess,\nTechnologyProcess, etc.) merged into single cross-domain elements (Process, Function,\nEvent, Service). Per-layer collaborations and roles merged into Common Domain. Removed\nelements: Interaction, Contract, Representation, Gap, ImplementationEvent, Constraint.\nNew namespace archimate4/onto# introduced for breaking metamodel changes. Aligned to\nLinked.Archi core ontology conventions and the qualified relationship pattern.",
-    "changeNote": "2026-10-10: the kinds of access are subclasses of Access — ReadAccess, WriteAccess and\nReadWriteAccess, an Access that is none of them being unspecified — and a directed association is a\nDirectedAssociation, so each has a notation of its own (DD-31). accessType is deprecated.",
+    "changeNote": "2026-11-27: sourceMultiplicity and targetMultiplicity give the multiplicity a\nrelationship may have on each end (Section 5.6), in the specification's notation. They are subproperties of\nthe core's arch:sourceMultiplicity and arch:targetMultiplicity (core 0.8.0, DD-46).\n\n2026-11-22: serves is a subproperty of the core's arch:dependencyOf (core 0.7.0):\nwhat an element serves depends on it (DD-44).\n\n2026-10-10: the kinds of access are subclasses of Access — ReadAccess, WriteAccess and\nReadWriteAccess, an Access that is none of them being unspecified — and a directed association is a\nDirectedAssociation, so each has a notation of its own (DD-31). accessType is deprecated.",
     "imports": [],
     "manifestStakeholders": [],
     "manifestConcerns": [],
@@ -2096,8 +2096,18 @@
      "definition": "An aggregation relationship represents that an element combines one or more other concepts.",
      "scopeNote": "The aggregation relationship has been inspired by the aggregation relationship in UML class diagrams.\nAn aggregation relationship is always allowed between two elements of the same type.\nIn addition to this, the metamodel explicitly defines other source and target elements that may be connected by an aggregation relationship.\nThe interpretation of an aggregation relationship is that the whole or part of the source element aggregates the whole of the target concept. See also Section 5.1.5, “Semantics of Structural Relationships”.",
      "changeNote": "",
-     "domain": [],
-     "range": [],
+     "domain": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
+     "range": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
      "categories": [
       "StructuralRelationship"
      ],
@@ -2148,8 +2158,18 @@
      "definition": "An association relationship represents an unspecified relationship, or one that is not represented by another ArchiMate relationship.",
      "scopeNote": "An association relationship is always allowed between two elements, or between a relationship and an element.\nThe association relationship can be used when drawing a first high-level model where relationships are initially denoted in a generic way, and later refined to show more specific relationship types. In the metamodel pictures, some specific uses of the association relationship are explicitly shown. An association is undirected or directed. See also Section 5.2.5, “Semantics of Dependency Relationships”.",
      "changeNote": "",
-     "domain": [],
-     "range": [],
+     "domain": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
+     "range": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
      "categories": [
       "DependencyRelationship"
      ],
@@ -2170,8 +2190,18 @@
      "definition": "A composition relationship represents that an element combines one or more other concepts, where the existence of those concepts depends on that of the element.",
      "scopeNote": "The composition relationship is a specialization of the aggregation relationship that expresses an existence dependency: If a composite is deleted, its parts are deleted as well. When you model real-world elements (for example, an organization structure of departments and teams expressed as business actors), this dependency applies to these elements themselves. When you model exemplars or categories — as is common in Enterprise Architecture — this dependency may be interpreted as applying to their real-world instances. For example, a specific kind of server can be modeled as a node composed of a device and system software; this implies an existence dependency between individual servers of that kind and the individual devices and system software instances of which they consist.\nA composition relationship is allowed in exactly the same cases where an aggregation relationship would be allowed. It follows the same semantics as aggregation relationships. See also Section 5.1.5, “Semantics of Structural Relationships”.",
      "changeNote": "",
-     "domain": [],
-     "range": [],
+     "domain": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
+     "range": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
      "categories": [
       "StructuralRelationship"
      ],
@@ -2192,8 +2222,18 @@
      "definition": "An association relationship with a direction, from its source to its target.",
      "scopeNote": "A directed association can be used in derivations in its direction only. Drawn with a\nhalf arrowhead at the target end; an association that is not directed has none. In the exchange format,\nisDirected=\"true\".",
      "changeNote": "",
-     "domain": [],
-     "range": [],
+     "domain": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
+     "range": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
      "categories": [],
      "style": {
       "line": "solid",
@@ -2383,8 +2423,18 @@
      "definition": "The specialization relationship represents that an element is a particular kind of another element.",
      "scopeNote": "The specialization relationship has been inspired by the generalization relationship in UML class diagrams but is applicable to specialize a wider range of concepts.\nA specialization relationship is always allowed between two elements of the same type.\nAlternatively, a specialization relationship can be expressed by nesting the specialized element inside the generic element.",
      "changeNote": "",
-     "domain": [],
-     "range": [],
+     "domain": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
+     "range": [
+      "BehaviorElement",
+      "CompositeElement",
+      "MotivationElement",
+      "StructureElement"
+     ],
      "categories": [
       "OtherRelationship"
      ],
@@ -2468,6 +2518,52 @@
      "definition": "Specifies the strength or sign of an influence (e.g., +, ++, -, --).",
      "domain": [
       "Influence"
+     ],
+     "datatype": "xsd:string",
+     "values": [],
+     "required": false,
+     "multiple": false,
+     "deprecated": false
+    },
+    {
+     "id": "sourceMultiplicity",
+     "label": "Source Multiplicity",
+     "definition": "Specifies how many instances are allowed at the source end of a relationship.",
+     "domain": [
+      "Composition",
+      "Aggregation",
+      "Assignment",
+      "Realization",
+      "Serving",
+      "Access",
+      "Influence",
+      "Association",
+      "Triggering",
+      "Flow",
+      "Specialization"
+     ],
+     "datatype": "xsd:string",
+     "values": [],
+     "required": false,
+     "multiple": false,
+     "deprecated": false
+    },
+    {
+     "id": "targetMultiplicity",
+     "label": "Target Multiplicity",
+     "definition": "Specifies how many instances are allowed at the target end of a relationship.",
+     "domain": [
+      "Composition",
+      "Aggregation",
+      "Assignment",
+      "Realization",
+      "Serving",
+      "Access",
+      "Influence",
+      "Association",
+      "Triggering",
+      "Flow",
+      "Specialization"
      ],
      "datatype": "xsd:string",
      "values": [],
@@ -8814,6 +8910,23 @@
      ],
      "domain": [
       "InternalBehaviorElement"
+     ],
+     "range": [
+      "ExternalBehaviorElement"
+     ]
+    },
+    {
+     "id": "ActiveStructureServiceProposalOrder",
+     "label": "Order of Proposal from Internal Active Structure to a Service",
+     "definition": "From an actor, a role, a collaboration, an application component, a node, a device, system software, equipment or a facility to a service, realization is proposed first — the element that provides the service, through the behaviour assigned to it — then serving and assignment.",
+     "scopeNote": "Not from an interface: an interface is external active structure, assigned to the service it exposes, which a modeller may draw directly, so assignment is proposed first from an interface. From internal active structure to a service the tables permit each relationship only as the conclusion of a derivation.",
+     "members": [
+      "Realization",
+      "Serving",
+      "Assignment"
+     ],
+     "domain": [
+      "InternalActiveStructureElement"
      ],
      "range": [
       "ExternalBehaviorElement"

@@ -2,7 +2,8 @@
 
 **2026-11-22: moved to the platform's register.** The decision is PD-16 in
 `linked-archi-platform/docs/decisions.md`, gate *before F05 and W08*; accepted on 2026-11-24. The platform's
-`docs/plan.md` and the workspace's specification follow it. What is left is the kernel's K02 list, below.
+`docs/plan.md` and the workspace's specification follow it. **2026-11-26: done.** The last item below, the
+studio's calls in K02, is covered by the kernel's K02b.
 
 ## Where it changed what
 
@@ -15,7 +16,8 @@
 | Platform `docs/plan.md`, decisions and inputs | a *Metamodel authoring* row | done 2026-11-22 |
 | Workspace `requirements.md`, Req 14.2–14.3 | it edits workspace-specific types and fields, tag groups, subscription roles and completeness weights as an extension of the loaded metamodel, with the authoring engine; the platform stores and versions the assets it generates | done 2026-11-22 |
 | Workspace `plan.md` | W08 on the authoring engine, waiting for A3 (A4 for fields that need S01's terms); F05 as storage and serving; the `metamodel-studio` repository and the `A` tickets; README's decision table | done 2026-11-22 |
-| Kernel `tasks.md`, *Queued for K02* | the calls the studio's engine lists in its A2 | to do, once the work in progress there is committed |
+| Platform `docs/decisions.md`, PD-16 | where the engine lives: the studio stays on GitHub, and where the engine is published is decided with A2 | done 2026-11-25 |
+| Kernel `tasks.md`, *K02b* and *Queued for K02* | the studio's calls: K02b's export map covers what the studio imports today, and the engine's further calls are qualified after K02b; the platform's plan says they do not hold K02b up | done in the kernel, 2026-11-26 |
 
 ## The decision, as drafted
 
@@ -31,4 +33,4 @@ The text in the register is the reference. In short:
 
 Decided 2026-11-22, for A2: the engine is `packages/engine` in the studio's repository. Changed on 2026-11-25: the
 repository stays on GitHub, and where the engine is published is open again, for A2 (`design.md`, SD-11). PD-16
-still says the studio moves to GitLab; its paragraph changes with the platform's register.
+says the same since then.

@@ -105,6 +105,17 @@
     return v ? doc.lit(v, lang) : null;
   }
 
+  function localizedTexts(doc, values) {
+    return Object.keys(values || {}).sort().map((language) => text(doc, values[language], language)).filter(Boolean);
+  }
+
+  function preferredLabels(doc, item, fallback, lang) {
+    if (!item.labels || !Object.keys(item.labels).length) return [doc.lit(item.label || fallback, lang)];
+    const labels = Object.fromEntries(Object.entries(item.labels).map(([language, value]) => [language.toLowerCase(), value]));
+    if (item.label) labels[lang.toLowerCase()] = item.label;
+    return localizedTexts(doc, labels);
+  }
+
   /**
    * The root resource of a document and its metadata (SReq 1.2–1.3). `extra.scheme` makes it a plain
    * skos:ConceptScheme (SD-5): no owl:Ontology, owl:imports, owl:versionIRI or owl:priorVersion, which are OWL
@@ -152,7 +163,8 @@
     const lang = m.lang || "en";
     const doc = new TurtleDoc(ns, generatedBy(project, "model concepts ontology"));
     const iri = ns[P];
-    const imports = [doc.ref("arch:")].concat((m.imports || []).filter((i) => i.prefix && i.namespace).map((i) => doc.ref(`${i.prefix}:`)));
+    const imports = [doc.ref("arch:")].concat(m.imports.filter((i) => i.prefix && i.namespace)
+      .map((i) => doc.ref(i.base ? i.base.ontologyVersionIri : `${i.prefix}:`)));
 
     ontologyHeader(doc, project, iri, "Ontology", {
       imports,
@@ -175,7 +187,7 @@
         ["a", doc.ref("owl:Class")],
         [doc.ref("rdfs:subClassOf"), parents.map((p) => doc.ref(p, P))],
         [doc.ref("arch:isAbstractClass"), e.abstract ? "true" : null],
-        [doc.ref("skos:prefLabel"), doc.lit(e.label || core.humanize(e.id), lang)],
+        [doc.ref("skos:prefLabel"), preferredLabels(doc, e, core.humanize(e.id), lang)],
         [doc.ref("skos:altLabel"), texts(doc, e.altLabels, lang)],
         [doc.ref("skos:definition"), text(doc, e.definition, lang)],
         [doc.ref("skos:scopeNote"), text(doc, e.scopeNote, lang)],
@@ -255,6 +267,43 @@
   }
 
   // ---------------------------------------------------------------- shapes
+
+  /** A4: authored forms add standard SHACL statements in the project's own shapes namespace. */
+  function writeForms(doc, project, P, SH) {
+    const forms = project.forms;
+    if (!forms) return;
+    const groupRef = (id) => doc.ref(`FormGroup-${id}`, SH);
+    const nodeRef = (id) => doc.ref(`${id}-Form`, SH);
+    const order = (value) => value === undefined ? null : doc.typed(value, "xsd:decimal");
+    for (const group of forms.groups) {
+      doc.add(groupRef(group.id), [
+        ["a", doc.ref("sh:PropertyGroup")],
+        [doc.ref("rdfs:label"), localizedTexts(doc, group.labels)],
+        [doc.ref("sh:order"), order(group.order)],
+      ]);
+    }
+    for (const shape of forms.nodes) {
+      const properties = shape.fields.map((field) => {
+        const property = [`${doc.ref("sh:path")} ${doc.ref(field.path, P)}`];
+        const names = localizedTexts(doc, field.names);
+        if (names.length) property.push(`${doc.ref("sh:name")} ${names.join(" , ")}`);
+        if (field.group) property.push(`${doc.ref("sh:group")} ${groupRef(field.group)}`);
+        if (field.order !== undefined) property.push(`${doc.ref("sh:order")} ${order(field.order)}`);
+        if (field.datatype) property.push(`${doc.ref("sh:datatype")} ${doc.ref(field.datatype)}`);
+        if (field.class) property.push(`${doc.ref("sh:class")} ${doc.ref(field.class, P)}`);
+        if (field.node) property.push(`${doc.ref("sh:node")} ${nodeRef(field.node)}`);
+        for (const key of ["minCount", "maxCount"]) {
+          if (field[key] !== undefined) property.push(`${doc.ref(`sh:${key}`)} ${field[key]}`);
+        }
+        return `[ ${property.join(" ;\n\t\t\t")} ]`;
+      });
+      doc.add(nodeRef(shape.id), [
+        ["a", doc.ref("sh:NodeShape")],
+        [doc.ref("sh:targetClass"), shape.targetClasses.map((target) => doc.ref(target, P))],
+        [doc.ref("sh:property"), properties],
+      ]);
+    }
+  }
 
   /**
    * One sh:NodeShape per relationship class that has rules (targets the qualified
@@ -357,6 +406,7 @@
         [doc.ref("sh:property"), props],
       ]);
     }
+    writeForms(doc, project, P, SH);
     return doc.render();
   }
 
@@ -398,7 +448,7 @@
       const children = cats.filter((x) => x.parent === c.id).map((x) => doc.ref(x.id, T));
       doc.add(doc.ref(c.id, T), [
         ["a", doc.ref("skos:Concept")],
-        [doc.ref("skos:prefLabel"), doc.lit(c.label || core.humanize(c.id), lang)],
+        [doc.ref("skos:prefLabel"), preferredLabels(doc, c, core.humanize(c.id), lang)],
         [doc.ref("skos:definition"), text(doc, c.definition, lang)],
         [doc.ref("skos:inScheme"), doc.ref(`${T}:`)],
         [doc.ref("skos:topConceptOf"), c.parent ? null : doc.ref(`${T}:`)],
@@ -654,11 +704,20 @@
     if (a.viewpoints) files.push("viewpoints");
     if (a.notation) files.push("notation set");
     const ref = (r, dflt) => doc.ref(r, dflt);
+    // The requirement descriptor records the published base identity without defining any terms in the base (A3).
+    const requirements = m.imports.filter((i) => i.base).map(({ prefix, namespace, base }) => [
+      `${ref("dct:isVersionOf")} ${ref(base.metamodelIri)}`,
+      `${ref("owl:versionInfo")} ${doc.lit(base.version)}`,
+      `${ref("dct:source")} ${ref(base.ontologyVersionIri)}`,
+      `${ref("vann:preferredNamespaceUri")} ${doc.lit(namespace)}`,
+      `${ref("vann:preferredNamespacePrefix")} ${doc.lit(prefix)}`,
+    ]).map((parts) => `[ ${parts.join(" ; ")} ]`);
     doc.add(doc.ref(m.name, MM), [
       ["a", doc.ref("arch:Metamodel")],
       [doc.ref("skos:prefLabel"), doc.lit(`${m.title} Metamodel`, lang)],
       [doc.ref("dct:description"), doc.lit(`The complete ${m.title} metamodel definition, aggregating the ${files.join(", ")}.` + (m.description ? `\n\n${m.description}` : ""), lang)],
       [doc.ref("owl:versionInfo"), m.languageVersion ? doc.lit(m.languageVersion, lang) : null],
+      [requirements.length ? ref("dct:requires") : "", requirements],
       [doc.ref("skos:scopeNote"), m.languageVersion && m.version ? doc.lit(`owl:versionInfo "${m.languageVersion}" is the language version — what a model conforms to. ${m.version} on the document headers is the documents' own version.`, lang) : null],
       [doc.ref("arch:basedOnFramework"), doc.ref(`${m.name}Framework`, MM)],
       [doc.ref("arch:modelConcepts"), doc.ref(`${P}:`)],
@@ -747,6 +806,10 @@
   /** project -> [{name, content, kind}] in publication order. */
   function generate(input) {
     const project = core.normalize(JSON.parse(JSON.stringify(input)));
+    for (const imp of project.meta.imports) {
+      const problem = core.basePinProblem(imp);
+      if (problem) throw new Error(`Import ${imp.prefix}: ${problem}`);
+    }
     const f = core.fileNames(project);
     const a = project.meta.assets;
     const out = [{ kind: "onto", name: f.onto, content: buildOntology(project) }];

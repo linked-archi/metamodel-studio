@@ -1,8 +1,7 @@
-# Every push to main and every pull request: the Node and Python checks, the command line, and the demo site and
-# packages built from this revision (README, Releases and the demo; design.md, SD-19).
+# Every push to main and every pull request: the Node and Python checks, the command line, the demo site and
+# packages built from this revision (README, Releases and the demo; design.md, SD-19), and the kernel checks.
 #
-# Two kinds of check run locally only: the kernel's (npm run test:kernel), until @linked-archi/kernel is published
-# (SReq 9.5), and the page's (npm run test:ui), which need a browser (tasks.md, Known limitations).
+# The page's checks (npm run test:ui) run locally only: they need a browser (tasks.md, Known limitations).
 name: CI
 
 on:
@@ -44,3 +43,11 @@ jobs:
 
       - name: The demo site and the packages build
         run: npm run build
+
+      # Last, so the steps above show that the page, the command line and npm test need no packages. npm ci installs
+      # the kernel from its archive in tests/kernel/ (SReq 9.5, SD-7), Vitest, and Playwright without a browser.
+      - name: What la-gram and the workspace read from the output, through the kernel
+        run: |
+          npm ci
+          npm run test:kernel
+          npm run build:engine

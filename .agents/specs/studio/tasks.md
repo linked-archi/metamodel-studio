@@ -4,11 +4,42 @@
 
 ---
 
+## Phase C release scope, 2026-11-29
+
+- [x] Pack `@linked.archi/metamodel-engine@0.1.0` and install the shared `@linked.archi/kernel@0.1.5`.
+  The public engine archive passes all 32 kernel checks in a separate install. Studio's site build,
+  49 Node tests, 13 Python tests and 19 browser checks pass.
+- [ ] Qualify the registry install after publication.
+
+## Phase C engine and browser authoring, 2026-11-29
+
+- [x] A2 local `@linked-archi/metamodel-engine@0.1.0` package built twice with identical bytes. A clean
+  consumer typechecks and generates and reimports in Chromium. The 32 kernel checks pass on the archive.
+- [x] A3 Overview pins a verified version. The browser follows a pasted base manifest URL and rejects
+  a different ontology version. The importer restores an extension made only of subtypes of external classes.
+- [x] A4 Forms writes standard SHACL groups, field names, order and constraints. Studio and the packed
+  engine generate the same bytes. The workspace applies the authored field and la-gram edits it back.
+- [x] Studio build, 49 Node tests, 13 Python tests and 19 Studio browser checks pass. See the
+  [archive digest and two-tool checks](../../tasks/phase-c-engine/tasks.md).
+- [x] Prepare the engine archive for the owner's public npm target. The release dry run and 32 kernel
+  checks pass on that archive.
+- [ ] Qualify the published package. Hosted W08/F05 follows the server work.
+
+## A form's field from another vocabulary, as la-gram offers it — 2026-11-28
+
+- [x] *consumers.test.mjs*: a Cloud Platform form for Microservice with a field `https://schema.org/about`, minimum
+  count 1. The kernel's property catalog, la-gram's, offers it for a microservice under *For Microservice*,
+  required, and not for a database (SReq 9.6, 13.2).
+- [x] `npm run test:kernel` (32), `npm test` (48) and the Python tests (13) pass.
+
 ## A4 Form authoring scope — 2026-11-25
 
 - [x] Align the plan with the current S01 contract. Author SHACL sections, field names and order, and
   language-tagged ontology and taxonomy labels for any metamodel.
-- [ ] Implement and qualify the A4 authoring and round-trip behavior.
+- [x] Generate and reimport Studio-authored groups, ordered fields, localized names, nested node shapes and
+  references in the project JSON. Preserve ontology and taxonomy labels with their language tags.
+- [ ] Provide browser controls for authoring form groups, fields and localized labels. Support importing
+  published custom forms beyond the Studio-generated shape and group IRIs.
 
 ## A1 Align with core, core-vis and the kernel
 
@@ -83,8 +114,7 @@
 
 ## The demo and the releases (SReq 10.4–10.6, SD-19)
 
-**2026-11-25: done, for review.** Working notes: `../../tasks/demo-and-releases/`. Publishing needs two settings on
-GitHub and a tag, by the maintainer.
+**2026-11-25: done, and `v0.1.0` released.** Working notes: `../../tasks/demo-and-releases/`.
 
 - [x] The engine for Node: `index.js`, the page's `window.LAStudio` without its user interface — *package.test.js*
 - [x] `la-studio serve`, the page on this computer only and nothing outside its folder; `la-studio --version`
@@ -101,32 +131,98 @@ GitHub and a tag, by the maintainer.
 - [x] `.github/workflows/`: `ci.yml`, `release.yml`, `demo.yml`, valid against GitHub's workflow schema, with the
   actions' current major versions
 - [x] README, *Installing* and *Releases and the demo*; SReq 10.4–10.6; SD-19
-- [ ] On GitHub, once: *Settings › Pages › Source: GitHub Actions*; *Settings › Environments › github-pages ›
-  Deployment branches and tags*, a tag rule `v*`
-- [ ] The first release, `v0.1.0`, and the demo checked at <https://linked-archi.github.io/metamodel-studio/>
+- [x] On GitHub, once: *Settings › Pages › Source: GitHub Actions*; *Settings › Environments › github-pages ›
+  Deployment branches and tags*, a tag rule `v*` (2026-11-25)
+- [x] The first release, `v0.1.0`, and the demo checked at <https://linked-archi.github.io/metamodel-studio/>
+  (2026-11-25): the release's two files, the demo's copies of them byte for byte, an install from the release's
+  address, and the page with no error logged
 
-## A2–A4
+## A2–A4 extension qualification — 2026-11-26 (SReq 12.7, 13, SD-20 to SD-22)
 
-See `plan.md`. Not started.
+- [x] A3 records the base manifest IRI, language version and versioned ontology IRI in project format `/4`.
+  The generator exports the additions and exact `owl:imports`. RDF reimport restores the same pin.
+- [x] Studio's existing base loader checks the identity from the ontology and manifest, rejects a mismatched
+  version and restores a verified base after reload. Unpinned imports keep working.
+- [x] The workspace interoperability suite generates a real ArchiMate 4.0 extension via Studio's Node engine.
+  Both tools load the five generated assets by IRI alongside the bundled base, share SHACL findings and
+  reopen each other's saved RDF byte for byte. See `linked-archi-workspace/scripts/verify-interoperability.mjs`.
+- [x] `npm run templates`, `npm test` (48), Python RDF/SHACL tests (13), `npm run test:kernel` (31),
+  `npm run test:ui` (19) and `git diff --check` passed.
+- [x] Package the local A2 engine and qualify it against the kernel. Add interactive base pin and form
+  authoring and resolve a base from its manifest URL. See [Phase C](#phase-c-engine-and-browser-authoring-2026-11-29).
+
+## The kernel on GitHub — 2026-11-26 (SReq 9.5, SD-7)
+
+The kernel moved to <https://github.com/linked-archi/kernel> on 2026-11-25, and la-gram and the workspace install
+its K02b candidate, `0.1.5-k02b.1`. Nothing outside this repository changed.
+
+- [x] The archive in `tests/kernel/`, the same bytes la-gram and the workspace install (SHA-256 `f37701a7…`, as the
+  kernel's `tasks.md` records), in place of the tarball of 2026-11-20 in the kernel's folder. `npm install`
+  changed the kernel, Oxigraph from 0.5.13 to the kernel's 0.5.11, and added the two type packages the kernel names
+- [x] `npm run fixtures`: core 0.7.0, core-vis 0.10 and ArchiMate 4.0's ontology of 2026-11-22. `npm run templates`:
+  five of ArchiMate 4.0's relationship types gain their domain and range
+- [x] The kernel checks in CI, after the steps that need no packages (`ci.yml`). Rehearsed from a clean copy of
+  what Git holds: `npm ci`, then the 31 checks pass
+- [x] Neither package carries the archive: the npm package and the page's zip have the files they had
+- [x] The ArchiMate 4.0 extension the workspace's interoperability checks generate with this engine is the same
+  bytes before and after
+- [x] `npm test` (48), the Python tests (13), `npm run test:kernel` (31), `npm run test:ui` (19) and
+  `git diff --check` pass
+
+## The kernel's 0.1.5 — 2026-11-28 (SReq 9.5, SD-7)
+
+la-gram and the workspace install the kernel's local `0.1.5` release. Its archive of 2026-11-28 adds the property
+catalog's per-type use counts and values, a property's range datatype, the order by namespace, and custom
+properties and their rename, the order by prefixed name, links by properties from outside, and the count over a concept's kind (the kernel's
+KReq 4.8–4.12, KD-9 to KD-17: conversion between custom and vocabulary properties, values that identify one concept,
+a finding's value). The studio follows them onto the same bytes.
+
+- [x] The archive in `tests/kernel/`, the same bytes la-gram and the workspace install (SHA-256 `c4e21b8e…`, as
+  the kernel's `tasks.md` records; it replaces the earlier repacks, `72456ae1…`, `8472ce5f…`, `8123ea74…`,
+  `04dc594b…`, `38b1a395…`, `c5c63bbc…`, `1f25f02a…`, `e35c1042…`, `1ad54496…`, `b0f125f6…` and `c6e09a82…`). `package.json` and the lockfile name it. Against `0.1.5-k02b.1`, `npm install` changed nothing else
+- [x] `npm run fixtures -- --check`: the fixtures match the kernel's assets, so the templates are unchanged
+- [x] `npm test` (48), the Python tests (13), `npm run test:kernel` (31) and `git diff --check` pass. The page is
+  unchanged, so `npm run test:ui` was not run
+
+## The kernel's 0.1.5, repacked — 2026-11-29 (SReq 9.5, SD-7)
+
+la-gram and the workspace install the kernel's `0.1.5` repacked twice on 2026-11-29: with core 0.8.0's multiplicity
+on a relationship's ends, then with ArchiMate's order of proposal from internal active structure to a service
+(Realization, Serving, Assignment) and the interface flow questions. The studio follows them onto the same bytes.
+
+- [x] The archive in `tests/kernel/`, the same bytes la-gram and the workspace install (SHA-256 `7a095263…`, as the
+  kernel's `tasks.md` records; it replaces `c4e21b8e…`). Against that archive `npm install` changed only the
+  lockfile's integrity
+- [x] `npm run fixtures`: core 0.8.0, and ArchiMate 4.0's ontology of 2026-11-27, taxonomy and manifest.
+  `npm run templates`: the ArchiMate 4.0 template gains the source and target multiplicity attributes and
+  `ActiveStructureServiceProposalOrder`
+- [x] The checks count ten proposal orders in the published ArchiMate 4.0, and the import and the round trip keep the
+  new one, its members and what it applies to
+- [x] `npm test` (48), the Python tests (13), `npm run test:kernel` (32) and `npm run test:ui` (19) pass
+- [x] Repacked again the same day, `6a209139…`, with ArchiMate's principle shapes, the kernel's shape switches and the kernel's
+  interoperability fixture, which the studio does not copy: la-gram installs the same bytes, and the workspace
+  will. `npm install` changed only the lockfile's integrity; `npm run fixtures -- --check`: the fixtures match,
+  so the templates are unchanged. `npm test` (48) and `npm run test:kernel` (32) pass
 
 ## Known limitations
 
 - **Import keeps what the project model holds.** From a published set it drops icons (`arch:prefVisNotation`,
   `arch-vis:iconSymbol`), alternative styles, rendering modes and default sizes, presentation contexts, element and
-  principle shapes, relationship tables, the source attribution on classes, and ArchiMate 4.0's strength
-  collections, which two relationship categories link to with `rdfs:seeAlso`.
-- **A base is shown, not pinned.** The project names it by an import; the studio carries ArchiMate 4.0, and any other
-  base's documents are loaded per browser. The project's types are shown in a base's categories, not classified in
-  them (SD-18).
+  principle shapes, relationship tables, the source attribution on classes, ArchiMate 4.0's strength
+  collections, which two relationship categories link to with `rdfs:seeAlso`, a relationship's super-property in
+  core (ArchiMate 4.0's `serves` is an `arch:dependencyOf` since core 0.7.0), and forms other than the studio's
+  own (SD-22).
+- **Use the project file for additional label languages.** The page edits labels in the project's language
+  and keeps the other language-tagged values (SReq 13).
 - **Drag and drop needs a mouse or a pen.** On a touch screen a list scrolls instead, and a row's menu moves it.
 - **Subtypes have no order of their own:** element and relationship subtypes are listed by name, catalog categories
   in the order they were made.
 - **The page's checks run locally,** with Playwright and a browser, not in CI.
 - **The page's zip is not compressed,** 965 KB: the studio's zip writer stores its entries, as the asset set's
   export does.
-- **The kernel checks run locally only** until `@linked-archi/kernel` is published (SReq 9.5). They use the tarball
-  the kernel packed on 2026-11-20; its `metamodel-manager` and `rdf-engine` equal the kernel's source of
-  2026-11-21. When the kernel packs again, run `npm install`.
+- **The kernel is not published yet.** Its local `0.1.5` archive is kept in `tests/kernel/` until it is (SD-7). When
+  la-gram and the workspace move to another archive, the studio follows: the archive, `package.json`,
+  `npm install`, `npm run fixtures` and `npm run templates`.
 - **An imported own shape is previewed as its fallback shape.**
 - **`templates/templates.js` is 362 KB**, most of it ArchiMate 4.0's 5,932 rules, and the page loads it at start.
 - **la-gram takes one uploaded file at a time.** A set that is not yet published is uploaded document by document,
@@ -134,6 +230,43 @@ See `plan.md`. Not started.
 
 ## Change log
 
+- **2026-11-29** — Prepared the engine for the `@linked.archi` npm organization and ran the Studio
+  and packed-engine checks with both packages in that scope.
+
+- **2026-11-29. Public npm engine preparation (A2).** The engine pack command prepares a public
+  archive for the selected registry. Qualified the local install and publication dry run.
+
+- **2026-11-29. Phase C engine and Studio authoring (A2–A4).** The typed engine packs the Studio modules.
+  The browser pins a base, loads it from a manifest and authors grouped forms. An additions-only extension
+  can be imported using its manifest and ontology.
+
+- **2026-11-29. The kernel checks on the kernel's 0.1.5, repacked (SReq 9.5, SD-7).** The archive in `tests/kernel/`
+  is the one la-gram and the workspace install. The fixtures follow it: core 0.8.0, ArchiMate 4.0's ontology with
+  multiplicity, and its taxonomy and manifest with a tenth order of proposal, from internal active structure to a
+  service. The ArchiMate 4.0 template follows the fixtures. *tests/kernel, tests/studio.test.js,
+  tests/test_metamodel_studio.py*
+
+- **2026-11-28. A form's field from another vocabulary, checked in la-gram's terms (SReq 9.6).** A field whose
+  path is a property no loaded vocabulary declares (`https://schema.org/about`) is offered for the form's types
+  when a property is added in la-gram, and required as the field asks. The kernel checks prove it, and the README
+  says how to write one. *tests/kernel/consumers.test.mjs*
+
+- **2026-11-28. The kernel checks on the kernel's 0.1.5 (SReq 9.5, SD-7).** The archive in `tests/kernel/` is the
+  `0.1.5` la-gram and the workspace install, in place of the `0.1.5-k02b.1` candidate. It carries the kernel's
+  per-type property use counts and values, a property's range datatype, and custom properties. The fixtures match
+  its assets, and the templates are unchanged. *tests/kernel*
+- **2026-11-26. The kernel checks on the kernel's K02b candidate, and in CI (SReq 9.5, SD-7).** The kernel moved to
+  GitHub on 2026-11-25. Its archive, `0.1.5-k02b.1`, is in `tests/kernel/`, the same bytes la-gram and the
+  workspace install; the checks had used a tarball of 2026-11-20 in the kernel's folder, which CI could not reach.
+  The fixtures follow it, core 0.7.0, core-vis 0.10 and ArchiMate 4.0's ontology of 2026-11-22, and so does the
+  ArchiMate 4.0 template: five relationship types gain their domain and range. Import drops what core 0.7.0 gives
+  `serves`, a super-property in core (*Known limitations*). *ci.yml, tests/kernel*
+- **2026-11-26. Pinned bases, forms and labels in other languages, in the engine (SReq 12.7, 13, SD-20 to SD-22).**
+  Project format `/4`. A pin names a base's manifest, language version and versioned ontology: the output imports
+  that ontology, and its manifest requires the base. Forms are SHACL property groups and node shapes in the shapes
+  document. Element types and categories keep their labels in other languages. All three are written in the
+  project file for now. The workspace's interoperability checks generate an ArchiMate 4.0 extension with the
+  engine, and la-gram and the workspace both load it. *studio.test.js, test_metamodel_studio.py, tests/ui*
 - **2026-11-25. The repository stays on GitHub (SD-11).** The move to GitLab is dropped before it was made.
   `.gitlab-ci.yml` is removed, with its deploy beside la-gram; its checks run in `ci.yml`, and the page is served
   by GitHub Pages. The README's links to GitLab are gone. Where the engine is published is open again, for A2.

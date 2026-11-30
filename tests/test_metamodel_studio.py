@@ -85,7 +85,7 @@ class TestGeneratedDocumentsParse(StudioTestCase):
                     self.assertGreater(len(store), 0, path.name)
                 self.assertTrue((out / "README.md").is_file())
                 project = json.loads(next(out.glob("*.studio.json")).read_text(encoding="utf-8"))
-                self.assertEqual(project["format"], "linked-archi-metamodel-studio/3")
+                self.assertEqual(project["format"], "linked-archi-metamodel-studio/4")
 
     def test_every_template_has_no_errors(self):
         for name in ("blank", "cloudplatform", "archimate4"):
@@ -277,7 +277,7 @@ class TestRoundTrip(StudioTestCase):
         self.assertEqual(len(relationships), 15)
         self.assertEqual(len(project["viewpoints"]), 25)
         self.assertEqual(sum(len(pairs) for pairs in project["rules"].values()), 5932)
-        self.assertEqual(len(project["proposalOrders"]), 9)
+        self.assertEqual(len(project["proposalOrders"]), 10)
         self.assertEqual(len(project["shapes"]), 6)
         self.assertEqual(relationships["Serving"]["notation"], "v")
         self.assertEqual(relationships["ReadAccess"]["parent"], "Access")

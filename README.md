@@ -60,7 +60,7 @@ Following the published layout, the prefixes are `<p>`, `<p>sh`, `<p>tax`, `<p>v
 `<p>not` and `<p>mm`. For ArchiMate 4.0 these are `am4:`, `am4sh:`, `am4tax:` and so on.
 
 Every core and core-vis term the studio writes is declared in the published core
-(0.6.0) and core-vis ontologies; a test checks it against `fixtures/core/`. Sources for
+(0.7.0) and core-vis ontologies; a test checks it against `fixtures/core/`. Sources for
 this structure: those ontologies, the published ArchiMate 4.0 documents (`fixtures/`),
 the published Backstage, C4 and LeanIX manifests and shapes, and the manifest reader of
 `la-profile derive` in [linked-archi-apm](https://github.com/linked-archi/linked-archi-apm).
@@ -179,9 +179,43 @@ published, upload its documents with *Metamodels › Upload metamodel or asset f
 one at a time: every other document first, the manifest last.
 
 The kernel checks (`npm run test:kernel`) load every generated set the way la-gram does,
-through `@linked-archi/kernel`, and compare what it reads with the project: the shapes,
+through `@linked.archi/kernel`, and compare what it reads with the project: the shapes,
 lines and line ends, the proposal orders, the permitted pairs, and that nothing is
 reported incomplete.
+
+## Versioned extensions and forms
+
+In **Overview** under **Extending other languages**, add a base and choose **Pin version**. The Studio
+has the ArchiMate 4.0 base. For another base, load its published manifest URL or select its ontology
+and manifest documents. The Studio reads the ontology and taxonomy from the manifest. The pin is
+stored under `meta.imports` in the editable `.studio.json` project. This is the ArchiMate 4.0 entry.
+
+```json
+{
+  "prefix": "am4",
+  "namespace": "https://meta.linked.archi/archimate4/onto#",
+  "base": {
+    "metamodelIri": "https://meta.linked.archi/archimate4/metamodel#ArchiMate4",
+    "version": "4.0",
+    "ontologyVersionIri": "https://meta.linked.archi/archimate4/onto/4.0#"
+  }
+}
+```
+
+Use references such as `am4:ApplicationComponent` as the parents of your own types. The export contains
+the new definitions, a versioned `owl:imports` in the ontology, and the base identity in the extension's
+manifest. When opening the RDF model in la-gram or the workspace, declare both the base and the extension
+with `arch:modelConformsToMetamodel` so the tools load both sets of shapes, taxonomy and notation.
+
+Use **Forms** to add a property group and a form shape. Select target classes, then set the property's
+RDF path, label, group, order, value type and cardinality. A nested form has no target class and can be
+selected on a field. The generator writes standard SHACL. The Studio keeps imported labels in their
+original languages. Additional labels can also be added in the editable project JSON.
+
+A field's `path` can be a property of another vocabulary, written as its full IRI: a field
+`https://schema.org/about` in a form for `Microservice` makes la-gram offer *About* for every microservice when a
+property is added, under *For Microservice*, and require it when `minCount` is 1 or more. This is how a metamodel
+says which outside properties its types take.
 
 ## Using the result with linked-archi-apm
 
@@ -247,7 +281,7 @@ Its calls may still change: the engine becomes a package of its own.
 | `scripts/build.js` | The demo site and both packages, into `dist/` |
 | `scripts/sync-fixtures.mjs` | Refreshes `fixtures/` from the kernel's copies of the published documents |
 | `fixtures/` | Published documents, byte for byte: core, core-vis and ArchiMate 4.0 (`fixtures/README.md`) |
-| `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked-archi/kernel`), `ui/` (the page in a browser) |
+| `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked.archi/kernel`, with its archive), `ui/` (the page in a browser) |
 | `vendor/n3.min.js` | [N3.js](https://github.com/rdfjs/N3.js) 2.13.12, its browser bundle, MIT (`vendor/N3-LICENSE.md`) |
 | `.github/workflows/` | CI, releases and the demo (*Releases and the demo*) |
 | `.agents/` | Conventions, specification and plan, for people and coding agents (`AGENTS.md`) |
@@ -264,16 +298,25 @@ npm run test:ui                                  # drags, menus and keys, in Chr
 npm run fixtures                                 # refresh fixtures/ from the kernel (-- --check compares)
 npm run templates                                # after changing the importer, generator or fixtures
 npm run build                                    # the demo site and both packages, into dist/
+npm run build:engine                             # the standalone TypeScript engine archive, into dist/
 npm run serve                                    # the page, at http://127.0.0.1:8000/
 ```
 
 A test fails when the committed templates are stale. The kernel checks need Node 22 and
-`@linked-archi/kernel`, installed from the tarball in `../linked-archi-kernel`; until the
-kernel is published they run locally, not in CI. The page's checks need Playwright and a
-browser, so they run locally too, and skip without them.
+`@linked.archi/kernel`, which `npm install` installs from its archive in `tests/kernel/`
+until the kernel is published: the archive la-gram and the workspace install. The page's
+checks need Playwright and a browser, so they run locally, and skip without them.
 
-CI runs `npm test`, the Python tests, the command line and the build on every push to `main`
-and every pull request (*Releases and the demo*).
+CI runs `npm test`, the Python tests, the command line, the build and the kernel checks on
+every push to `main` and every pull request (*Releases and the demo*).
+
+The local `@linked.archi/metamodel-engine` archive provides typed `core`, `generator`, `importer`
+and `lint` exports over the same engine the standalone Studio uses. Install the archive with
+`npm install ./dist/linked.archi-metamodel-engine-0.1.0.tgz`. The package resolves N3 from its pinned
+dependency. Set `LA_STUDIO_ENGINE` to its installed `index.cjs` to run the Studio kernel suite on the archive.
+
+Use `npm run build:engine -- --public-npm /path/to/release` to prepare an engine archive for public npm.
+Its staged manifest specifies the registry and public access. The command creates the archive locally.
 
 ## Releases and the demo
 
@@ -281,7 +324,7 @@ Three GitHub Actions workflows, in `.github/workflows/`:
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `ci.yml` | every push to `main`, every pull request | the Node and Python checks, the command line, and the build |
+| `ci.yml` | every push to `main`, every pull request | the Node and Python checks, the command line, the build, and the kernel checks |
 | `release.yml` | a tag `v<major>.<minor>.<patch>` | both packages at the tag's version, attached to a GitHub release with generated notes; then the demo |
 | `demo.yml` | each release, and by hand | the page on GitHub Pages, with the release's two files under `packages/`; by hand, a development build of the branch chosen |
 

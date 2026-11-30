@@ -18,7 +18,7 @@ flowchart LR
     Core --> Lint
     Gen --> Set[("asset set: six Turtle documents")]
     Set --> Imp
-    Set -. tests/kernel .-> Kernel["@linked-archi/kernel: what la-gram and the workspace read"]
+    Set -. tests/kernel .-> Kernel["@linked.archi/kernel: what la-gram and the workspace read"]
 ```
 
 The project file is the editable source. The generator writes the asset set from it; the importer reads any
@@ -54,15 +54,19 @@ Each release carries the page, the command line and the engine as packages, and 
   never an `owl:Ontology`, and no published taxonomy is. Its metadata goes on the scheme: `vann:`, `dct:` and
   `owl:versionInfo`, which is an annotation property; no `owl:imports` or `owl:versionIRI`.
 - **SD-6 Fixtures are byte-identical copies of published documents.** `npm run fixtures` copies them from the
-  installed `@linked-archi/kernel` package, whose `assets/` are byte-identical to meta.linked.archi;
+  installed `@linked.archi/kernel` package, whose `assets/` are byte-identical to meta.linked.archi;
   `npm run fixtures -- --check` compares them. The fixtures are committed, so CI, the Python tests and
   `npm run templates` need neither the kernel nor the network.
-- **SD-7 The kernel checks are a development dependency.** `tests/kernel/` uses Vitest and the kernel's tarball.
-  The page, the CLI and `npm test` stay dependency-free. The checks run locally until the kernel is published (K02),
-  because CI cannot reach the tarball.
-- **SD-8 One N3.js file for the browser and Node.** `vendor/n3.min.js` is N3.js's browser bundle, a script that
-  defines `N3`. The page loads it with a script tag. Under Node, `importer.js` evaluates the same file inside a
-  function (`vm.runInThisContext`) and takes `N3` from it, so there is no global and no install.
+- **SD-7 The kernel checks are a development dependency.** `tests/kernel/` uses Vitest and the kernel's archive.
+  The page, the CLI and `npm test` stay dependency-free.
+  - **The archive is kept in `tests/kernel/`** until the kernel is published (K02): the one la-gram and the
+    workspace install, the same bytes, whose SHA-256 the kernel's `tasks.md` records. So CI runs the checks too.
+    Changed on 2026-11-26: they used a tarball in the kernel's folder beside this one, which CI could not reach.
+  - **Not in `vendor/`,** where la-gram and the workspace keep theirs: `vendor/` here is the page's, and ships in
+    the page's zip and the npm package.
+- **SD-8 The Studio's standalone parser.** The page loads `vendor/n3.min.js` as a script. The standalone CLI
+  resolves the importer's `#studio-n3` to `js/n3-node.js`, which reads the same file. The separate engine
+  package resolves that import to its pinned `n3` dependency.
 - **SD-9 Earlier files stay readable.**
   - `core.normalize` migrates format `/1` project files: `proposalOrder` becomes one general order, and a
     relationship style's `arrow` becomes its `target`.
@@ -76,16 +80,13 @@ Each release carries the page, the command line and the engine as packages, and 
   on 2026-11-22, was dropped before it was made: its project had not been created, and the studio had begun to
   release and run its demo from GitHub. The pipeline written for the move, with its deploy beside la-gram, is
   removed.
-  - **The engine lives here.** It becomes `packages/engine` in this repository, and the page is its first user. It
-    moves to a repository of its own only if it needs to (PD-16, A2).
-  - **Where the engine is published is open,** and decided with A2. Its users are on GitLab: the kernel, the
-    workspace (W08), the platform (F05) and la-gram. GitHub Packages needs a token even to install a public
-    package, and publishing to GitLab's registry from here needs a long-lived GitLab token in GitHub's secrets.
-    Until A2, each release carries the engine in the studio's npm package, installed from its address (SD-19).
+  - **The engine lives here.** `packages/engine` declares the TypeScript entry. Its archive contains the
+    same core, generator, importer and lint modules the page and CLI use (PD-16, A2).
+  - **The engine targets public npm.** The owner selected it on 2026-11-29. The A2 pack command uses
+    `--public-npm` to set the registry and visibility on the staged manifest. A clean consumer can
+    install the released engine by name and version.
   - **The page is served by GitHub Pages.** Serving it beside la-gram as well would need a deploy job here, with an
     SSH key in GitHub's secrets. Nothing asks for that yet.
-  - **PD-16 still names the GitLab project** in its paragraph on where the engine lives. That paragraph changes
-    with the platform's register.
 
 - **SD-12 A tree row is an item under one parent.** An element type with two parents has two rows, and choosing one
   highlights the other (SReq 11.1).
@@ -134,7 +135,7 @@ Each release carries the page, the command line and the engine as packages, and 
     Administration screens need the same moves (PD-16).
   - **What a viewer folds,** the taxonomy's view and whether relations show are kept in the browser, not the project.
   - **The page's checks** (`tests/ui/`) drive Chrome or Playwright's Chromium through Playwright, a development
-    dependency. They run locally, as the kernel checks do: the CI image has no browser.
+    dependency. They run locally: the CI image has no browser.
 
 - **SD-17 A category keeps the type it stands for.** `standsFor` is one element type, the project's or a base's, read
   from and written as `rdfs:seeAlso` from the category (SReq 4.6). Decision confirmed on 2026-11-25.
@@ -147,8 +148,8 @@ Each release carries the page, the command line and the engine as packages, and 
     class, and leaves abstract classes out of the palette. So an empty category that stands for a concrete type
     appears in la-gram as that type, and the checks say so.
   - **Renaming and deleting reach it:** it is a reference in the concept namespace (`SCOPES`).
-- **SD-18 A base is shown, never stored or changed.** A project names the languages it extends by its imports, as
-  before; the studio shows each one it has (SReq 12). Decision confirmed on 2026-11-25.
+- **SD-18 A base is shown, never stored or changed.** A project names the languages it extends by its imports, and
+  may pin one to a version (SD-21); the studio shows each one it has (SReq 12). Decision confirmed on 2026-11-25.
   - **Where a base comes from.** ArchiMate 4.0 is the studio's own template, built from the published documents.
     Any other is loaded from its documents and kept in that browser: its types, attributes and taxonomy, not its rules
     or viewpoints. The kernel bundles ArchiMate 3.2 and 4.0 and no other language a project extends today.
@@ -158,8 +159,8 @@ Each release carries the page, the command line and the engine as packages, and 
   - **Read only.** A base type takes drops and makes subtypes; it is never dragged, renamed or deleted, and the
     project's types are not classified in a base's categories: they are shown in them through the base types they
     specialize.
-  - **Why not stored.** Which base and which version a project is pinned to is A3's (`plan.md`). Until then, the
-    imports say enough to find a base, and nothing new is written into the project.
+  - **Why not stored.** The imports say enough to find a base, and a pin says which version (SD-21). Neither copies
+    anything of the base into the project.
 
 - **SD-19 A demo on GitHub Pages, and the studio as packages on each release.** Asked for on 2026-11-25, when
   nothing served the page yet (SReq 10.4–10.6).
@@ -170,15 +171,14 @@ Each release carries the page, the command line and the engine as packages, and 
   - **Two packages.** The npm package `linked-archi-metamodel-studio` has the `la-studio` command, the engine for
     Node, and the page, which `la-studio serve` serves on the computer it runs on. `index.js` gives the page's
     `window.LAStudio` without its user interface. The page's zip opens from disk or on any static host. Both keep
-    the names `package.json` already had. The engine's own package, its name and its registry are still A2's
-    (SD-11).
+    the names `package.json` already had. A2 tracks the engine's separate package on npm (SD-11).
   - **Installed from an address.** npm installs a tarball from its URL with no registry and no token, which is
     what GitHub Packages could not offer (SD-11). A release's files keep their address; the demo carries the
     latest release's.
   - **The version.** `package.json` holds the next release's, as rdf2docs' `gradle.properties` does, and a release
     builds at its tag's. Any other build is `<version>-dev.g<commit>`, so one file name never names two builds. The
     package is packed from a copy with that version, without the scripts and development dependencies: one of them
-    names a tarball on the maintainer's computer.
+    names the kernel's archive in `tests/kernel/`, which the package does not carry.
   - **The same bytes.** npm packs reproducibly, and the zip is dated by its commit, so the copies `demo.yml`
     builds equal the files attached to the release.
   - **A link opens a starting point,** `?template=<key>`, so the demo can link to each example, and the Overview
@@ -186,15 +186,47 @@ Each release carries the page, the command line and the engine as packages, and 
   - **`private` stays.** It keeps `npm publish` from putting the package on the public registry before a registry
     and a name are chosen. Installing from a tarball ignores it.
 
+- **SD-20 Project format `/4`.** An import may have a `base`, its pin (SD-21); a project may have `forms`, with
+  `groups` and `nodes` (SD-22); element types and categories may have `labels`, by language. `core.normalize`
+  migrates `/1` to `/3`, which need nothing new. Made with A3 and A4 on 2026-11-26.
+- **SD-21 A pin names a base's version three ways (A3, SReq 12.7).** `meta.imports[].base` is `{ metamodelIri,
+  version, ontologyVersionIri }`: the base's manifest, its language version (the manifest's `owl:versionInfo`) and
+  its ontology's `owl:versionIRI`.
+  - **In the documents.** The ontology's `owl:imports` names the versioned ontology in place of the namespace. The
+    manifest `dct:requires` a description of the base: `dct:isVersionOf` its manifest, `owl:versionInfo`,
+    `dct:source` its versioned ontology, and its namespace and prefix in `vann:` terms. Core has no term for a
+    metamodel another one requires (`arch:requiresMetamodel` is a model question's), and the studio writes no
+    `arch:` term of its own (principle 1).
+  - **Which documents are the base.** For a pinned import, loaded documents count only when one manifest names
+    their ontology with `arch:modelConcepts`, and that manifest's version and the ontology's `owl:versionIRI` are
+    the pin's. The Studio's own ArchiMate 4.0 has the identity its generator writes (`core.baseIdentity`).
+    The Overview pins that identity or the identity of a file or URL import. For a manifest URL the
+    importer finds the versioned ontology and taxonomy. On reimport, the extension's own manifest
+    identifies its namespace even when all its types extend types declared in the base.
+  - **A wrong pin stops the generator,** and stops import of a set whose ontology does not import the pinned
+    version in place of the namespace. `core.basePinProblem` says what is wrong, and the checks report it as an
+    error.
+- **SD-22 Forms are SHACL in the shapes document, at IRIs the studio finds again (A4, SReq 13).** The workspace
+  shows them through the kernel's form descriptors (S01), which read `sh:targetClass`, `sh:name` by language,
+  `sh:group` and its `sh:order`, `sh:order` and `sh:node`.
+  - **The IRIs.** A group is `<base>shapes#FormGroup-<id>`, a form `<base>shapes#<id>-Form`; a field is an
+    `sh:property` of its form, with no IRI of its own. Import tells a form from the shapes the generator writes for
+    rules and attributes by `-Form`, and reads only forms and groups at these IRIs (`tasks.md`, *Known
+    limitations*).
+  - **An order is an `xsd:decimal`,** as SHACL's `sh:order` is.
+  - **Labels in other languages.** `label` stays the project's language's, the one the page edits; `labels` keeps
+    the others, written beside it as language-tagged `skos:prefLabel`.
+  - **Editing forms.** The Forms page edits the same project records. Renaming or removing a group or
+    nested form updates the fields that reference it.
+
 ## Open questions
 
 | Question | Where it is decided |
 |---|---|
-| The engine as a shared TypeScript package, and where it is published | A2: platform decision PD-16 was accepted on 2026-11-24. Where it is published is open (SD-11). Until then, each release carries it in the studio's npm package (SD-19) |
-| Installing the kernel from GitLab's package registry with npm 12, which by default refuses the tarballs its instance and group endpoints give (`EALLOWREMOTE`, gitlab-org/gitlab#605970). The project endpoint should avoid it; not yet tried | When the kernel is published (K02) and the kernel checks install it from there |
+| Published engine archive qualification | A2 and SD-11. Confirm publisher access and approve the public npm archive. |
+| Installing the kernel from a registry rather than from its archive in `tests/kernel/` (SD-7) | When the kernel is published (K02b) |
 | Previewing an imported own shape from its path templates (now: its fallback) | A2 |
-| What import drops from published sets: icons, alternative styles, rendering modes, presentation contexts, element and principle shapes, relationship tables | A2–A4, as the workspace needs them |
-| Pinning a base and its version in the project, and loading it from its IRI (SD-18) | A3 |
+| What import drops from published sets: icons, alternative styles, rendering modes, presentation contexts, element and principle shapes, relationship tables, a relationship's super-property in core, forms at other IRIs | A2–A4, as the workspace needs them |
 | Classifying the project's types in a base's categories, so that la-gram's palette puts them in the base's sections | A3, with the pinned base |
 | Carrying more bases: ArchiMate 3.2's documents are in the kernel's assets; BPMN, C4, Backstage and LeanIX are not | As extensions of them are made; until then their documents are loaded in the browser |
 | A cylinder among core-vis's shapes | linked-archi-meta; nothing here waits for it |

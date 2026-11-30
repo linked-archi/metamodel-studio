@@ -10,7 +10,7 @@ licences they state, mostly CC-BY-4.0. They are test inputs and the source of th
 | `archimate4/archimate4-onto.ttl`, `-tax.ttl`, `-viewpoints.ttl`, `-notation.ttl`, `-metamodel.ttl`, `-relationship-shapes.ttl` | ArchiMate 4.0 | the ArchiMate 4.0 template, the import tests |
 | `archimate4/archimate4-relationship-tables.ttl` | ArchiMate 4.0's relationship tables, RDF 1.2 | the check that triple terms parse |
 
-They are copied from the installed `@linked-archi/kernel` package, whose `assets/` are byte-identical to
+They are copied from the installed `@linked.archi/kernel` package, whose `assets/` are byte-identical to
 meta.linked.archi. Do not edit them. To refresh them:
 
 ```bash

@@ -8,7 +8,7 @@ describe('fixtures', () => {
   for (const rel of FIXTURES) {
     it(`fixtures/${rel} is the kernel's copy`, () => {
       const fixture = readFileSync(new URL(`../../fixtures/${rel}`, import.meta.url));
-      const kernel = readFileSync(new URL(`../../node_modules/@linked-archi/kernel/assets/${rel}`, import.meta.url));
+      const kernel = readFileSync(new URL(`../../node_modules/@linked.archi/kernel/assets/${rel}`, import.meta.url));
       expect(Buffer.compare(fixture, kernel)).toBe(0);
     });
   }

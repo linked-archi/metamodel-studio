@@ -56,6 +56,11 @@
       if (!core.PREFIX_NAME.test(imp.prefix || "")) add("error", "overview", "", `Import prefix "${imp.prefix}" is invalid.`);
       if (!/^https?:\/\/.+[#/]$/.test(imp.namespace || "")) add("error", "overview", "", `Import ${imp.prefix}: namespace must be an IRI ending in # or /.`);
       if (imp.prefix in core.STD_PREFIXES || [m.prefix, m.prefix + "sh", m.prefix + "tax", m.prefix + "vp", m.prefix + "not", m.prefix + "mm"].includes(imp.prefix)) add("error", "overview", "", `Import prefix "${imp.prefix}" clashes with a prefix the generator uses.`);
+      const pinProblem = core.basePinProblem(imp);
+      if (pinProblem) add("error", "overview", "", `Import ${imp.prefix}: ${pinProblem}`);
+      else if (imp.base && opts && opts.bases && !baseTypes.has(imp.prefix)) {
+        add("warning", "overview", "", `Import ${imp.prefix}: version ${imp.base.version} of ${imp.base.metamodelIri} is not loaded.`);
+      }
     }
 
     // ---- id uniqueness and syntax, per namespace
@@ -66,6 +71,13 @@
     }
     const checkId = (tab, item, what) => {
       if (!core.LOCAL_NAME.test(item.id || "")) add("error", tab, item.id, `${what} id "${item.id}" is not a valid local name.`);
+    };
+    const checkTexts = (tab, id, values, what) => {
+      if (values === undefined) return;
+      if (!values || typeof values !== "object" || Array.isArray(values) || Object.entries(values).some(([lang, value]) =>
+        (lang !== "" && !/^[A-Za-z]+(?:-[A-Za-z0-9]+)*$/.test(lang)) || typeof value !== "string" || !value.trim())) {
+        add("error", tab, id, `${what} must map language tags to nonempty text.`);
+      }
     };
 
     // ---- references resolve
@@ -84,6 +96,7 @@
     const elemIds = new Set(project.elements.map((e) => e.id));
     for (const e of project.elements) {
       checkId("elements", e, "Element");
+      checkTexts("elements", e.id, e.labels, "Element labels");
       if (!e.label) add("info", "elements", e.id, `${e.id} has no label; "${core.humanize(e.id)}" will be used.`);
       if (!e.definition && !e.abstract) add("warning", "elements", e.id, `${e.id} has no definition.`);
       for (const p of e.parents) checkRef("elements", e.id, p, `Parent of ${e.id}`, ["element"]);
@@ -148,6 +161,56 @@
       if (!core.isCurie(a.datatype || "") || !knownPrefix(a.datatype)) add("error", "attributes", a.id, `${a.id}: datatype "${a.datatype}" must be a CURIE such as xsd:string.`);
     }
 
+    if (project.forms) {
+      const tab = "forms";
+      const { groups, nodes } = project.forms;
+      if (!m.assets.shapes && (groups.length || nodes.length)) add("error", tab, "", "Form definitions require the SHACL shapes asset.");
+      const checkFormIds = (items, what) => {
+        const ids = new Set();
+        for (const item of items) {
+          checkId(tab, item, what);
+          if (ids.has(item.id)) add("error", tab, item.id, `${what} id "${item.id}" is already used.`);
+          ids.add(item.id);
+        }
+        return ids;
+      };
+      const groupIds = checkFormIds(groups, "Property group");
+      const nodeIds = checkFormIds(nodes, "Form shape");
+      const checkOrder = (id, value, what) => {
+        if (value !== undefined && (typeof value !== "number" || !/^-?\d+(?:\.\d+)?$/.test(String(value)))) {
+          add("error", tab, id, `${what} order must be a decimal number.`);
+        }
+      };
+      const absolute = (v) => /^https?:\/\/[^\s<>"{}|^\x60\\]+$/.test(v);
+      const curie = (v) => core.isCurie(v) && knownPrefix(v);
+      for (const group of groups) {
+        checkTexts(tab, group.id, group.labels, "Property group labels");
+        checkOrder(group.id, group.order, "Property group");
+      }
+      for (const node of nodes) {
+        for (const target of node.targetClasses) checkRef(tab, node.id, target, "Form target class", ["element", "relationship"]);
+        for (const field of node.fields) {
+          const what = `Form field "${field.path}"`;
+          if (!(core.LOCAL_NAME.test(field.path) || curie(field.path) || absolute(field.path))) {
+            add("error", tab, node.id, `${what} must have a local name, declared CURIE or absolute IRI path.`);
+          }
+          checkTexts(tab, node.id, field.names, `${what} names`);
+          checkOrder(node.id, field.order, what);
+          if (field.group && !groupIds.has(field.group)) add("error", tab, node.id, `${what} refers to unknown group "${field.group}".`);
+          if (field.node && !nodeIds.has(field.node)) add("error", tab, node.id, `${what} refers to unknown node shape "${field.node}".`);
+          if (field.class) checkRef(tab, node.id, field.class, `${what} class`, ["element", "relationship"]);
+          if (field.datatype && !(curie(field.datatype) || absolute(field.datatype))) add("error", tab, node.id, `${what} datatype must be a declared CURIE or absolute IRI.`);
+          if (field.datatype && (field.class || field.node)) add("error", tab, node.id, `${what} combines a literal datatype with a resource constraint.`);
+          for (const key of ["minCount", "maxCount"]) {
+            if (field[key] !== undefined && (!Number.isSafeInteger(field[key]) || field[key] < 0)) {
+              add("error", tab, node.id, `${what} ${key} must be a nonnegative integer.`);
+            }
+          }
+          if (field.minCount > field.maxCount) add("error", tab, node.id, `${what} minCount exceeds maxCount.`);
+        }
+      }
+    }
+
     // ---- rules
     const concrete = new Set(core.concreteElements(project));
     let ruleCount = 0;
@@ -170,6 +233,7 @@
     // ---- taxonomy
     for (const c of project.taxonomy.categories) {
       checkId("taxonomy", c, "Category");
+      checkTexts("taxonomy", c.id, c.labels, "Category labels");
       if (c.parent && !project.taxonomy.categories.some((x) => x.id === c.parent)) add("error", "taxonomy", c.id, `Category ${c.id}: parent "${c.parent}" does not exist.`);
       if (hasCycle(project.taxonomy.categories, c.id)) add("error", "taxonomy", c.id, `Category ${c.id} is its own ancestor.`);
       // The type it stands for (SReq 4.6): an element type, and, when it is the project's, one its members agree with.

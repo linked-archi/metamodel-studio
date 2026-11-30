@@ -21,6 +21,7 @@ const ARCH = "https://meta.linked.archi/core#";
 const VIS = "https://meta.linked.archi/core-vis#";
 const ISO_THES = "http://purl.org/iso25964/skos-thes#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
+const SH = "http://www.w3.org/ns/shacl#";
 
 function quads(text) {
   return new N3.Parser({ format: "text/turtle" }).parse(text);
@@ -163,7 +164,7 @@ test("the published ArchiMate 4.0 imports, the RDF 1.2 relationship tables inclu
   assert.equal(p.relationships.length, 15);
   assert.equal(p.viewpoints.length, 25);
   assert.equal(Object.values(p.rules).reduce((n, l) => n + l.length, 0), 5932);
-  assert.equal(p.proposalOrders.length, 9);
+  assert.equal(p.proposalOrders.length, 10);
   assert.deepEqual(p.proposalOrders.find((o) => o.id === "BehaviorProposalOrder").domain, ["BehaviorElement"]);
   assert.deepEqual(p.shapes.map((s) => s.id).sort(), ["BandedRectangle", "Box3D", "Cloud", "Folder", "TabbedRectangle", "WavyRectangle"]);
   assert.equal(p.meta.notationSetName, "ArchiMate40StandardNotation");
@@ -193,16 +194,108 @@ test("output of earlier studio versions still imports (SReq 7.3, SD-9)", () => {
   assert.deepEqual(p.proposalOrders.map((o) => [o.id, o.members]), [["RelationshipProposalOrder", ["Uses"]]]);
 });
 
-test("a format /1 project opens as /3 (SReq 10.3, SD-9)", () => {
+test("a format /1 project opens as /4 (SReq 10.3, SD-9)", () => {
   const p = core.normalize({
     format: "linked-archi-metamodel-studio/1",
     proposalOrder: ["Usage", "Deployment"],
     relationships: [{ id: "Usage", style: { line: "dashed", arrow: "open" } }, { id: "Deployment" }],
   });
-  assert.equal(p.format, "linked-archi-metamodel-studio/3");
+  assert.equal(p.format, "linked-archi-metamodel-studio/4");
   assert.ok(!("proposalOrder" in p));
   assert.deepEqual(p.proposalOrders.map((o) => [o.id, o.members, o.domain, o.range]), [["ProposalOrder", ["Usage", "Deployment"], [], []]]);
   assert.deepEqual(p.relationships[0].style, { line: "dashed", target: "open" });
+});
+
+test("authored form groups, ordered nested fields and localized labels round trip (A4)", () => {
+  const source = project("cloudplatform");
+  source.elements.find((e) => e.id === "Microservice").labels = { fr: "Microservice géré" };
+  source.taxonomy.categories.find((c) => c.id === "Compute").labels = { fr: "Traitement" };
+  source.attributes.push({ id: "Form-contact", datatype: "xsd:string", domain: ["Microservice"], required: true });
+  source.forms = {
+    groups: [{ id: "Support", labels: { en: "Support", fr: "Exploitation" }, order: 10 }],
+    nodes: [
+      { id: "Extension", targetClasses: ["Microservice"], fields: [
+        { path: "replicas", names: { en: "Replicas", fr: "Répliques" }, group: "Support", order: 10, datatype: "xsd:integer", minCount: 1 },
+        { path: "contact", names: { en: "Support contact" }, group: "Support", order: 20.5, class: "Microservice", node: "Contact", maxCount: 1 },
+      ] },
+      { id: "Contact", fields: [{ path: "rdfs:label", names: { en: "Contact's name" }, datatype: "xsd:string", maxCount: 1 }] },
+    ],
+  };
+  const p = core.normalize(source);
+  assert.deepEqual(lint(p).filter((i) => i.level === "error"), []);
+  const output = files(p);
+  const { cp, cpsh, cptax } = core.namespaces(p);
+  const forms = store(output.get("shapes").content);
+  const group = cpsh + "FormGroup-Support";
+  const extension = cpsh + "Extension-Form";
+  const contact = cpsh + "Contact-Form";
+  assert.equal(forms.getObjects(group, RDF + "type", null)[0]?.value, SH + "PropertyGroup");
+  assert.deepEqual(forms.getObjects(group, RDFS + "label", null).map((o) => [o.language, o.value]), [["en", "Support"], ["fr", "Exploitation"]]);
+  assert.deepEqual(forms.getObjects(extension, SH + "targetClass", null).map((o) => o.value), [cp + "Microservice"]);
+  const [replicasField, contactField] = forms.getObjects(extension, SH + "property", null);
+  assert.deepEqual(forms.getObjects(replicasField, SH + "group", null).map((o) => o.value), [group]);
+  assert.deepEqual(forms.getObjects(replicasField, SH + "name", null).map((o) => [o.language, o.value]), [["en", "Replicas"], ["fr", "Répliques"]]);
+  assert.equal(forms.getObjects(contactField, SH + "order", null)[0]?.value, "20.5");
+  assert.equal(forms.getObjects(contactField, SH + "order", null)[0]?.datatype.value, "http://www.w3.org/2001/XMLSchema#decimal");
+  assert.equal(forms.getObjects(contactField, SH + "node", null)[0]?.value, contact);
+  assert.equal(forms.getObjects(contactField, SH + "class", null)[0]?.value, cp + "Microservice");
+  assert.equal(forms.getObjects(contact, SH + "targetClass", null).length, 0);
+  assert.equal(store(output.get("onto").content).getObjects(cp + "Microservice", SKOS + "prefLabel", null).find((o) => o.language === "fr")?.value, "Microservice géré");
+  assert.equal(store(output.get("taxonomy").content).getObjects(cptax + "Compute", SKOS + "prefLabel", null).find((o) => o.language === "fr")?.value, "Traitement");
+
+  const docs = [...output.values()].filter((f) => f.name.endsWith(".ttl"));
+  const { project: imported } = importer.importTurtle(docs.map((f) => ({ name: f.name, text: f.content })));
+  assert.deepEqual(imported.forms, p.forms);
+  assert.equal(imported.attributes.find((a) => a.id === "replicas").required, false);
+  assert.equal(imported.attributes.find((a) => a.id === "Form-contact").required, true);
+  const regenerated = files(imported);
+  for (const kind of ["onto", "shapes", "taxonomy"]) {
+    assert.deepEqual(signature(regenerated.get(kind).content), signature(output.get(kind).content), kind);
+  }
+});
+
+test("localized ontology and taxonomy labels keep their source language and allow editing the normal label (A4)", () => {
+  const p = project("cloudplatform");
+  const element = p.elements.find((e) => e.id === "Microservice");
+  const category = p.taxonomy.categories.find((c) => c.id === "Compute");
+  element.label = "";
+  category.label = "";
+  element.labels = { fr: "Microservice géré" };
+  category.labels = { fr: "Traitement" };
+  const first = files(p);
+  const docs = [...first.values()].filter((f) => f.name.endsWith(".ttl"));
+  const { project: imported } = importer.importTurtle(docs.map((f) => ({ name: f.name, text: f.content })));
+  const regenerated = files(imported);
+  for (const kind of ["onto", "taxonomy"]) {
+    assert.deepEqual(signature(regenerated.get(kind).content), signature(first.get(kind).content), kind);
+  }
+
+  // The existing Studio field binds to label. An older JSON label with that language must not override it.
+  const edited = imported.elements.find((e) => e.id === element.id);
+  edited.labels.EN = "Old label";
+  edited.label = "Edited label";
+  const local = core.namespaces(p)[p.meta.prefix];
+  const result = store(files(imported).get("onto").content);
+  assert.deepEqual(result.getObjects(local + element.id, SKOS + "prefLabel", null).map((o) => [o.language, o.value]),
+    [["en", "Edited label"], ["fr", "Microservice géré"]]);
+});
+
+test("form references follow concept renames and report unknown group and shape ids (A4)", () => {
+  const p = core.normalize({
+    elements: [{ id: "Service" }],
+    attributes: [{ id: "entry", domain: ["Service"] }],
+    forms: {
+      nodes: [{ id: "Main", targetClasses: ["Service"], fields: [{ path: "entry", class: "Service", node: "Unknown", group: "Missing" }] }],
+    },
+  });
+  const findings = lint(p).filter((i) => i.level === "error").map((i) => i.message);
+  assert.ok(findings.some((m) => m.includes('unknown group "Missing"')));
+  assert.ok(findings.some((m) => m.includes('unknown node shape "Unknown"')));
+  core.renameRef(p, "Service", "Product");
+  assert.deepEqual(p.forms.nodes[0].targetClasses, ["Product"]);
+  assert.equal(p.forms.nodes[0].fields[0].class, "Product");
+  core.removeRef(p, "entry", "attributes");
+  assert.deepEqual(p.forms.nodes[0].fields, []);
 });
 
 // ---------------------------------------------------------------- checks (SReq 8)
@@ -293,7 +386,7 @@ test("renaming and deleting reach the orders and the collections", () => {
   assert.deepEqual(p.taxonomy.categories.find((c) => c.id === "Processing").memberOrder, ["Service", "Function"]);
 });
 
-test("a format /2 project opens as /3 with no orders", () => {
+test("a format /2 project opens at the current version with no orders", () => {
   const p = core.normalize({ format: "linked-archi-metamodel-studio/2", taxonomy: { label: "", categories: [{ id: "A", label: "A", parent: "" }] } });
   assert.equal(p.format, core.FORMAT);
   assert.deepEqual(p.taxonomy.categories[0], { id: "A", label: "A", definition: "", parent: "", standsFor: "", categoryOrder: [], memberOrder: [], orderLabel: "" });
@@ -501,6 +594,77 @@ test("checks say when a reference into a language the project extends names noth
   assert.match(warnings, /Parent of Cluster "am4:Kubernetes" is not a type of ArchiMate 4\.0/);
   assert.match(warnings, /Parent of Usage "am4:Node" is an element of ArchiMate 4\.0/);
   assert.doesNotMatch(lint(p).map((i) => i.message).join("\n"), /am4:Kubernetes/, "without the base, nothing to compare with");
+});
+
+const archimatePin = {
+  metamodelIri: "https://meta.linked.archi/archimate4/metamodel#ArchiMate4",
+  version: "4.0",
+  ontologyVersionIri: "https://meta.linked.archi/archimate4/onto/4.0#",
+};
+
+test("an extension only loads the declared base manifest and version (A3)", () => {
+  const p = project("cloudplatform");
+  const imp = p.meta.imports.find((i) => i.prefix === "am4");
+  imp.base = archimatePin;
+  const documents = ["archimate4-onto.ttl", "archimate4-metamodel.ttl"].map((name) => fixture(`archimate4/${name}`));
+  const loaded = importer.importTurtle(documents, { namespace: imp.namespace });
+  assert.deepEqual(loaded.identity, archimatePin);
+  assert.deepEqual(core.baseIdentity(project("archimate4")), archimatePin);
+  const candidate = { namespace: imp.namespace, project: loaded.project, identity: loaded.identity };
+  assert.equal(core.basesFor(p, [candidate])[0].project, loaded.project);
+  assert.equal(core.basesFor(p, bundled())[0].bundled, true);
+
+  for (const wrong of [
+    null,
+    { ...archimatePin, metamodelIri: archimatePin.metamodelIri + "Other" },
+    { ...archimatePin, version: "4.1" },
+    { ...archimatePin, ontologyVersionIri: archimatePin.ontologyVersionIri.replace("4.0", "4.1") },
+  ]) {
+    assert.deepEqual(core.basesFor(p, [{ ...candidate, identity: wrong }]), []);
+  }
+  assert.ok(lint(p, { bases: [] }).some((i) => i.level === "warning" && i.message.includes("version 4.0")));
+});
+
+test("extension output imports the pinned ontology and round-trips the pin without redefining base assets (A3)", () => {
+  const p = project("cloudplatform");
+  const imp = p.meta.imports.find((i) => i.prefix === "am4");
+  imp.base = archimatePin;
+  const ns = core.namespaces(p);
+  const turtle = generator.generate(p).filter((file) => file.name.endsWith(".ttl"));
+  const docs = turtle.map((file) => ({ name: file.name, text: file.content }));
+  const ontology = store(turtle.find((file) => file.kind === "onto").content);
+  assert.deepEqual(ontology.getObjects(ns.cp, OWL + "imports", null).map((o) => o.value), [
+    core.STD_PREFIXES.arch, archimatePin.ontologyVersionIri,
+  ]);
+  assert.equal(ontology.countQuads(ns.cp + "Workload", RDFS + "subClassOf", imp.namespace + "ApplicationComponent", null), 1);
+  for (const q of docs.flatMap((doc) => quads(doc.text))) {
+    assert.ok(!q.subject.value.startsWith("https://meta.linked.archi/archimate4/"), q.subject.value);
+  }
+  const reimported = importer.importTurtle(docs, { namespace: ns.cp }).project;
+  assert.deepEqual(reimported.meta.imports.find((i) => i.prefix === "am4"), imp);
+  const regenerated = files(reimported);
+  for (const file of turtle) assert.deepEqual(signature(regenerated.get(file.kind).content), signature(file.content), file.name);
+
+  const unpinnedOntology = docs.map((doc, i) => i === 0
+    ? { ...doc, text: doc.text.replace(archimatePin.ontologyVersionIri, imp.namespace) }
+    : doc);
+  assert.throws(() => importer.importTurtle(unpinnedOntology, { namespace: ns.cp }), /the ontology must import/);
+  imp.base = { ...archimatePin, ontologyVersionIri: imp.namespace };
+  assert.throws(() => generator.generate(p), /ontology's HTTP\(S\) version IRI/);
+});
+
+test("imports an additions-only extension whose classes have only external parents (A3)", () => {
+  const p = core.emptyProject();
+  const base = { prefix: "am4", namespace: "https://meta.linked.archi/archimate4/onto#", base: archimatePin };
+  p.meta.imports.push(base);
+  p.elements.push({ id: "ManagedService", parents: ["am4:Service"] });
+  p.relationships.push({ id: "ServiceDelivery", parent: "am4:Serving", predicate: "delivers" });
+  const docs = generator.generate(p).filter(file => file.name.endsWith(".ttl"));
+  const imported = importer.importTurtle(docs.map(({ name, content }) => ({ name, text: content })));
+  assert.deepEqual(imported.identity, core.baseIdentity(p));
+  assert.deepEqual(imported.project.meta.imports, [base]);
+  assert.deepEqual(imported.project.elements.map(({ id, parents }) => [id, parents]), [["ManagedService", ["am4:Service"]]]);
+  assert.deepEqual(imported.project.relationships.map(({ id, parent }) => [id, parent]), [["ServiceDelivery", "am4:Serving"]]);
 });
 
 // ---------------------------------------------------------------- the rest

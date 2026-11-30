@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Refreshes fixtures/ — byte-identical copies of published Linked.Archi documents — from the installed
- * @linked-archi/kernel package, whose assets/ are byte-identical to meta.linked.archi (SD-6).
+ * @linked.archi/kernel package, whose assets/ are byte-identical to meta.linked.archi (SD-6).
  *
  *   npm run fixtures              copy what differs
  *   npm run fixtures -- --check   compare only; exit 1 when a copy differs or is missing
@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ASSETS = join(ROOT, 'node_modules', '@linked-archi', 'kernel', 'assets');
+const ASSETS = join(ROOT, 'node_modules', '@linked.archi', 'kernel', 'assets');
 
 /** The documents copied, at the paths they have under the kernel's assets/ and under meta.linked.archi. */
 export const FIXTURES = [
@@ -31,7 +31,7 @@ export const FIXTURES = [
 function main() {
   const check = process.argv.includes('--check');
   if (!existsSync(ASSETS)) {
-    console.error('@linked-archi/kernel is not installed: run npm install.');
+    console.error('@linked.archi/kernel is not installed: run npm install.');
     return 2;
   }
   let differing = 0;

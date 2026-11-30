@@ -16,11 +16,12 @@
   "use strict";
 
   /**
-   * Format /3 (SD-15): the order of a category's narrower concepts, the type a category stands for, the palette
+   * Format /4 adds optional pinned imports, authored SHACL forms and localized labels.
+   * /3 (SD-15) added the order of a category's narrower concepts, the type a category stands for, the palette
    * grouping and the diagram group order. /2 (SD-10) added proposal orders, both line ends and own shapes.
-   * normalize() migrates /1 and /2.
+   * normalize() migrates /1, /2 and /3.
    */
-  const FORMAT = "linked-archi-metamodel-studio/3";
+  const FORMAT = "linked-archi-metamodel-studio/4";
 
   /** Namespaces every generated document may use. Values are the published IRIs. */
   const STD_PREFIXES = {
@@ -241,6 +242,20 @@
       id: "", label: "", definition: "", domain: [], datatype: "xsd:string", values: [],
       required: false, multiple: false, deprecated: false,
     }, a));
+    if (p.forms && typeof p.forms === "object" && !Array.isArray(p.forms)) {
+      const groups = Array.isArray(p.forms.groups) ? p.forms.groups : [];
+      const nodes = Array.isArray(p.forms.nodes) ? p.forms.nodes : [];
+      p.forms = {
+        groups: groups.map((group) => Object.assign({ id: "" }, group)),
+        nodes: nodes.map((node) => ({
+          id: (node && node.id) || "",
+          targetClasses: node && Array.isArray(node.targetClasses) ? node.targetClasses.slice() : [],
+          fields: node && Array.isArray(node.fields) ? node.fields.map((field) => Object.assign({ path: "" }, field)) : [],
+        })),
+      };
+    } else {
+      delete p.forms;
+    }
     p.viewpoints = p.viewpoints.map((v) => Object.assign({
       id: "", label: "", definition: "", concepts: [], stakeholders: [], concerns: [],
       purposes: [], viewTypes: [], categories: [],
@@ -423,6 +438,29 @@
     throw new Error("unknown list " + listName);
   }
 
+  function updateFormConcepts(project, from, to) {
+    if (!project.forms) return;
+    const prefix = project.meta.prefix;
+    const namespace = namespaces(project)[prefix];
+    const replacements = new Map([[from, to]]);
+    if (LOCAL_NAME.test(from)) {
+      replacements.set(`${prefix}:${from}`, to && `${prefix}:${to}`);
+      replacements.set(namespace + from, to && namespace + to);
+    }
+    const replace = (ref) => replacements.has(ref) ? replacements.get(ref) : ref;
+    for (const shape of project.forms.nodes) {
+      shape.targetClasses = shape.targetClasses.map(replace).filter(Boolean);
+      for (const field of shape.fields) {
+        field.path = replace(field.path);
+        if (field.class && replacements.has(field.class)) {
+          if (to) field.class = replace(field.class);
+          else delete field.class;
+        }
+      }
+      shape.fields = shape.fields.filter((field) => field.path);
+    }
+  }
+
   /** Rename an id everywhere it is referenced within its scope. */
   function renameRef(project, oldId, newId, scope) {
     if (!oldId || oldId === newId) return;
@@ -434,6 +472,7 @@
       for (const e of project.elements) if (e.notation && e.notation.shape === oldId) e.notation.shape = newId;
     }
     if ((scope || "concept") === "concept") {
+      updateFormConcepts(project, oldId, newId);
       if (project.rules[oldId]) { project.rules[newId] = project.rules[oldId]; delete project.rules[oldId]; }
       for (const rel of Object.keys(project.rules)) {
         project.rules[rel] = project.rules[rel].map((k) => {
@@ -460,6 +499,7 @@
       for (const e of project.elements) if (e.notation && e.notation.shape === id) e.notation.shape = fallback;
     }
     if (scope === "concept") {
+      updateFormConcepts(project, id);
       delete project.rules[id];
       for (const rel of Object.keys(project.rules)) {
         project.rules[rel] = project.rules[rel].filter((k) => { const [s, t] = splitPair(k); return s !== id && t !== id; });
@@ -478,6 +518,7 @@
   /** Remove an external concept and every reference to it. */
   function removeExternal(project, ref) {
     project.externalConcepts = project.externalConcepts.filter((x) => x.ref !== ref);
+    updateFormConcepts(project, ref);
     const def = SCOPES.concept;
     const drop = (list) => (list || []).filter((x) => x !== ref);
     for (const [list, field] of def.fields) for (const item of listAt(project, list)) item[field] = drop(item[field]);
@@ -1138,17 +1179,52 @@
     return namespaces(project)[project.meta.prefix];
   }
 
+  /** Identity of the base that would be published from a Studio project (A3). */
+  function baseIdentity(project) {
+    const m = project.meta;
+    return {
+      metamodelIri: `${m.baseIri}metamodel#${m.name}`,
+      version: m.languageVersion,
+      ontologyVersionIri: `${conceptNamespace(project).replace(/#$/, "")}/${m.version}#`,
+    };
+  }
+
+  function basePinProblem(imp) {
+    if (imp.base === undefined) return "";
+    const httpIri = (value) => {
+      if (typeof value !== "string" || !/^https?:\/\/[^\s<>"{}|^\\\x60]+$/.test(value)) return false;
+      try { return !!new URL(value).hostname; } catch { return false; }
+    };
+    const pin = imp.base;
+    if (!PREFIX_NAME.test(imp.prefix || "") || !httpIri(imp.namespace) || !/[#/]$/.test(imp.namespace)) {
+      return "A base pin needs a valid import prefix and HTTP(S) concept namespace.";
+    }
+    if (!pin || !httpIri(pin.metamodelIri)) return "A base pin needs the metamodel's HTTP(S) IRI.";
+    if (typeof pin.version !== "string" || !pin.version.trim() || pin.version !== pin.version.trim()) {
+      return "A base pin needs the exact version declared by the metamodel.";
+    }
+    if (!httpIri(pin.ontologyVersionIri) || pin.ontologyVersionIri === imp.namespace) {
+      return "A base pin needs the ontology's HTTP(S) version IRI, distinct from its concept namespace.";
+    }
+    return "";
+  }
+
   /**
-   * The languages a project extends that the studio has: for each of its imports whose namespace is that of a
-   * candidate ({ namespace, project, bundled }: a template, or documents loaded in the browser),
-   * { prefix, namespace, title, project, bundled }.
+   * Select loaded languages by concept namespace and any version pin (A3). Candidates from RDF documents
+   * supply their observed identity. Bundled Studio projects can use the identity their generator publishes.
    */
   function basesFor(project, candidates) {
     const own = conceptNamespace(project);
     const out = [];
     for (const imp of project.meta.imports || []) {
-      if (!imp.prefix || !imp.namespace || imp.namespace === own) continue;
-      const hit = (candidates || []).find((c) => c && c.project && c.namespace === imp.namespace);
+      if (!imp.prefix || !imp.namespace || imp.namespace === own || basePinProblem(imp)) continue;
+      const hit = (candidates || []).find((c) => {
+        if (!c || !c.project || c.namespace !== imp.namespace) return false;
+        if (imp.base === undefined) return true;
+        const identity = c.identity === undefined ? baseIdentity(c.project) : c.identity;
+        return identity && identity.metamodelIri === imp.base.metamodelIri && identity.version === imp.base.version
+          && identity.ontologyVersionIri === imp.base.ontologyVersionIri;
+      });
       if (hit) out.push({ prefix: imp.prefix, namespace: imp.namespace, title: hit.project.meta.title || imp.prefix, project: hit.project, bundled: !!hit.bundled });
     }
     return out;
@@ -1209,6 +1285,6 @@
     categoryMatches, typeMatches, matchSnapshot, matchFollowUps, applyFollowUp, compareWithType, categoryLinks,
     relationshipParent,
     // the languages a project extends (SReq 12)
-    conceptNamespace, basesFor, withBases, baseConcept,
+    conceptNamespace, baseIdentity, basePinProblem, basesFor, withBases, baseConcept,
   };
 });

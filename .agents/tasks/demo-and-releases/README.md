@@ -32,12 +32,14 @@ In `../../specs/studio/design.md`, SD-19; SD-11 keeps the repository on GitHub:
 
 ## Status
 
-**2026-11-25: done; the first release is to be made again.** The checklist is in `../../specs/studio/tasks.md`,
-*The demo and the releases*.
+**2026-11-25: done, and `v0.1.0` released.** The checklist is in `../../specs/studio/tasks.md`, *The demo and the
+releases*.
 
 - The first run of `release.yml`, for `v0.1.0`, failed at its install check: npm read `dist/<name>.tgz` as a GitHub
   repository. The step now gives `./dist/<name>.tgz`, rehearsed exactly as written. No release was made, so the
-  tag moves to the fix.
+  tag moved to the fix.
+- The second run made the release and deployed the demo. The release has both files, the demo's copies are the same
+  bytes, the npm package installs from the release's address, and the page logs no error and its links work.
 - `npm test` 43 (7 of them `tests/package.test.js`), the Python tests 13, `npm run test:kernel` 31 and
   `npm run test:ui` 18 pass.
 - The package was installed from its address over HTTP with npm 11: globally, in a project and with `npx`.
@@ -51,6 +53,6 @@ In `../../specs/studio/design.md`, SD-19; SD-11 keeps the repository on GitHub:
 
 1. Done on 2026-11-25: *Settings › Pages › Source: GitHub Actions*, and in *Settings › Environments ›
    github-pages*, a tag rule `v*`, since a release deploys the demo from its tag.
-2. The first release: commit, move the tag `v0.1.0` to the fix, push `main` and the tag. Then check the release's
-   two files and the demo at <https://linked-archi.github.io/metamodel-studio/>.
+2. Done on 2026-11-25: the first release, `v0.1.0`, with its two files, and the demo at
+   <https://linked-archi.github.io/metamodel-studio/>.
 3. Open question: the engine package's name and registry (A2, SD-11).

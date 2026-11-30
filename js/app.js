@@ -81,7 +81,7 @@
     return Object.keys(templates).find((key) => plain(startFrom(key)) === mine) || null;
   }
 
-  /** The languages loaded from their documents in this browser: namespace -> { project, loaded }. */
+  /** The languages loaded from their documents in this browser: namespace -> { project, identity, loaded }. */
   function loadBases() {
     try {
       const found = JSON.parse(localStorage.getItem(BASES_KEY) || "{}") || {};
@@ -94,7 +94,7 @@
   }
   /** Where a base may come from: documents loaded in this browser first, then the studio's own templates. */
   function baseCandidates() {
-    return Object.entries(loadedBases).map(([namespace, x]) => ({ namespace, project: x.project, bundled: false }))
+    return Object.entries(loadedBases).map(([namespace, x]) => ({ namespace, project: x.project, identity: x.identity || null, bundled: false }))
       .concat(Object.values(templates).map((t) => ({ namespace: core.conceptNamespace(t.project), project: t.project, bundled: true })));
   }
   function refreshBases() {
@@ -345,6 +345,7 @@
     { id: "elements", label: "Elements", icon: "▢", count: () => project.elements.length },
     { id: "relationships", label: "Relationships", icon: "↗", count: () => project.relationships.length },
     { id: "attributes", label: "Attributes", icon: "≔", count: () => project.attributes.length },
+    { id: "forms", label: "Forms", icon: "☷" },
     { id: "rules", label: "Relationship rules", icon: "▦", count: () => Object.values(project.rules).reduce((n, l) => n + l.length, 0) },
     { group: "Classification & views" },
     { id: "taxonomy", label: "Taxonomy", icon: "☰", count: () => project.taxonomy.categories.length },
@@ -518,14 +519,30 @@
 
   /** Whether the studio shows a language the project imports (SReq 12.1, 12.6), and how to load or forget its documents. */
   function baseStatus(imp) {
-    const b = bases.find((x) => x.namespace === imp.namespace);
+    const b = bases.find((x) => x.namespace === imp.namespace && x.prefix === imp.prefix);
+    const loadLabel = imp.base ? `Load ${imp.base.version} documents…` : "Load its documents…";
     if (b && b.bundled) return h("span", { class: "muted" }, `${b.title}, from the studio's copy`);
     if (b) {
       return [h("span", { class: "muted" }, `${b.title}, loaded in this browser on ${(loadedBases[b.namespace] || {}).loaded || "?"} `),
         h("button", { class: "btn small ghost", type: "button", onclick: () => forgetBase(b.namespace) }, "Forget")];
     }
     if (!imp.prefix || !/^https?:\/\//.test(imp.namespace || "")) return null;
-    return h("button", { class: "btn small", type: "button", onclick: () => openImport(imp) }, "Load its documents…");
+    return h("button", { class: "btn small", type: "button", onclick: () => openImport(imp) }, loadLabel);
+  }
+
+  function baseVersionControl(imp) {
+    if (imp.base) {
+      return h("div", { class: "row" },
+        h("span", { class: "small", title: imp.base.ontologyVersionIri }, `Pinned to version ${imp.base.version}`),
+        h("button", { class: "btn small ghost", type: "button", onclick: () => mutate(() => { delete imp.base; }) }, "Remove version pin"));
+    }
+    const candidate = baseCandidates().find((entry) => entry.namespace === imp.namespace);
+    const pin = candidate?.bundled ? core.baseIdentity(candidate.project) : candidate?.identity;
+    if (!pin || core.basePinProblem({ ...imp, base: pin })) return null;
+    return h("button", {
+      class: "btn small", type: "button", title: pin.ontologyVersionIri,
+      onclick: () => mutate(() => { imp.base = { ...pin }; }),
+    }, `Pin version ${pin.version}`);
   }
 
   function forgetBase(namespace) {
@@ -552,11 +569,12 @@
       h("h3", {}, "Extending other languages"),
       h("p", { class: "muted small" }, "Import a published language to specialize its element types (e.g. a Microservice that is an am4:ApplicationComponent). The studio shows the types of a language you extend, read only, in its trees, with yours under the ones they specialize: ArchiMate 4.0 is built in, and another is shown once its documents are loaded. Declare any other external types you refer to, so they can be parents, rule endpoints and viewpoint members."),
       h("table", { class: "tbl" },
-        h("thead", {}, h("tr", {}, h("th", {}, "Prefix"), h("th", {}, "Namespace"), h("th", {}, "Shown"), h("th", {}))),
+        h("thead", {}, h("tr", {}, h("th", {}, "Prefix"), h("th", {}, "Namespace"), h("th", {}, "Shown"), h("th", {}, "Base version"), h("th", {}))),
         h("tbody", {}, m.imports.map((imp, i) => h("tr", {},
-          h("td", { style: { width: "120px" } }, textInput(() => imp.prefix, (v) => { imp.prefix = v.trim(); }, { class: "mono" })),
+          h("td", { style: { width: "120px" } }, textInput(() => imp.prefix, (v) => { imp.prefix = v.trim(); }, { class: "mono" }, { onCommit: () => render() })),
           h("td", {}, textInput(() => imp.namespace, (v) => { imp.namespace = v.trim(); }, { class: "mono" }, { onCommit: () => mutate(() => {}) })),
           h("td", { class: "small base-status" }, baseStatus(imp)),
+          h("td", {}, baseVersionControl(imp)),
           h("td", { style: { width: "40px" } }, h("button", { class: "btn small ghost", title: "Remove", onclick: () => mutate(() => m.imports.splice(i, 1)) }, "×")))))),
       h("div", { class: "row", style: { marginTop: "8px" } },
         known.map((l) => h("button", { class: "btn small", onclick: () => mutate(() => m.imports.push({ prefix: l.prefix, namespace: l.namespace })) }, `+ ${l.label} (${l.prefix}:)`)),
@@ -1605,6 +1623,123 @@
           checkbox("Repeatable (no sh:maxCount)", () => a.multiple, (v) => { a.multiple = v; }),
           checkbox("Deprecated (owl:deprecated, not validated)", () => a.deprecated, (v) => { a.deprecated = v; })),
         field("Definition", textArea(() => a.definition, (v) => { a.definition = v; }, 3), null, "span3")));
+  }
+
+  // SReq 13 edits the same form records the engine imports and emits as SHACL.
+  function ensureForms() {
+    return project.forms ??= { groups: [], nodes: [] };
+  }
+
+  function unusedFormId(items, stem) {
+    const ids = new Set(items.map((item) => item.id));
+    let id = stem;
+    for (let suffix = 2; ids.has(id); suffix++) id = stem + suffix;
+    return id;
+  }
+
+  function formIdField(label, item, siblings, reference) {
+    const input = h("input", { type: "text", class: "mono", value: item.id, required: true });
+    input.addEventListener("input", () => input.setCustomValidity(""));
+    input.addEventListener("change", () => {
+      const next = input.value.trim();
+      if (!core.LOCAL_NAME.test(next) || siblings.some((other) => other !== item && other.id === next)) {
+        input.setCustomValidity("Enter a unique local name.");
+        input.reportValidity();
+        return;
+      }
+      mutate(() => {
+        replaceFormReferences(reference, item.id, next);
+        item.id = next;
+      });
+    });
+    return field(label, input);
+  }
+
+  function replaceFormReferences(key, prior, next) {
+    for (const form of ensureForms().nodes) {
+      for (const property of form.fields) {
+        if (property[key] === prior) {
+          if (next) property[key] = next;
+          else delete property[key];
+        }
+      }
+    }
+  }
+
+  function formLabel(label, item, key) {
+    const lang = project.meta.lang;
+    return field(`${label} (${lang})`, textInput(() => item[key]?.[lang], (value) => {
+      const labels = item[key] ??= {};
+      if (value) labels[lang] = value;
+      else delete labels[lang];
+    }));
+  }
+
+  function formNumber(label, item, key, decimal = false) {
+    return field(label, textInput(() => item[key], (value) => {
+      if (value === "") delete item[key];
+      else item[key] = Number(value);
+    }, decimal ? { type: "number", step: "any" } : { type: "number", min: "0", step: "1" }));
+  }
+
+  function formText(label, property, key) {
+    return field(label, textInput(() => property[key], (value) => { property[key] = value.trim(); }, { class: "mono" }));
+  }
+
+  function formOptions(items, labels) {
+    return [{ value: "", label: "None" }, ...items.map((item) => ({
+      value: item.id, label: item[labels]?.[project.meta.lang] || item.id,
+    }))];
+  }
+
+  function viewForms() {
+    const { groups, nodes } = project.forms || { groups: [], nodes: [] };
+    const targets = elementOptions(true).concat(relationshipOptions());
+    const remove = (items, item, reference) => mutate(() => {
+      items.splice(items.indexOf(item), 1);
+      if (reference) replaceFormReferences(reference, item.id);
+    });
+    return h("div", {},
+      pageHead("Forms", "Define SHACL property groups and fields for the types this metamodel describes."),
+      h("section", { class: "card", "aria-label": "Property groups" },
+        h("div", { class: "detail-head" }, h("h2", {}, "Property groups"),
+          h("button", { class: "btn small", onclick: () => mutate(() => {
+            ensureForms().groups.push({ id: unusedFormId(groups, "Group") });
+          }) }, "Add property group")),
+        groups.map((group) => h("fieldset", { class: "grid3" },
+          h("legend", {}, group.id),
+          formIdField("Group identifier", group, groups, "group"),
+          formLabel("Group label", group, "labels"),
+          formNumber("Group order", group, "order", true),
+          h("button", { class: "btn small ghost", onclick: () => remove(groups, group, "group") }, "Remove property group")))),
+      h("section", { class: "card", "aria-label": "Form shapes" },
+        h("div", { class: "detail-head" }, h("h2", {}, "Form shapes"),
+          h("button", { class: "btn small", onclick: () => mutate(() => {
+            ensureForms().nodes.push({ id: unusedFormId(nodes, "Form"), targetClasses: [], fields: [] });
+          }) }, "Add form shape")),
+        nodes.map((form) => h("fieldset", { class: "card" },
+          h("legend", {}, form.id),
+          h("div", { class: "grid3" },
+            formIdField("Form identifier", form, nodes, "node"),
+            field("Target classes", chips(() => form.targetClasses, (value) => { form.targetClasses = value; },
+              targets, { free: curieRe, placeholder: "Choose target classes…" }), "Leave empty for a nested form.", "span2")),
+          form.fields.map((property, index) => h("fieldset", { class: "grid3" },
+            h("legend", {}, `Field ${index + 1}`),
+            formText("Property path", property, "path"),
+            formLabel("Field label", property, "names"),
+            field("Property group", select(formOptions(groups, "labels"), () => property.group, (value) => { property.group = value; })),
+            formNumber("Field order", property, "order", true),
+            formText("Datatype", property, "datatype"),
+            formText("Value class", property, "class"),
+            field("Nested form", select(formOptions(nodes), () => property.node, (value) => { property.node = value; })),
+            formNumber("Minimum count", property, "minCount"),
+            formNumber("Maximum count", property, "maxCount"),
+            h("button", { class: "btn small ghost", onclick: () => remove(form.fields, property) }, "Remove field"))),
+          h("div", { class: "row" },
+            h("button", { class: "btn small", onclick: () => mutate(() => {
+              form.fields.push({ path: "", datatype: "xsd:string", maxCount: 1 });
+            }) }, "Add form field"),
+            h("button", { class: "btn small ghost", onclick: () => remove(nodes, form, "node") }, "Remove form shape"))))));
   }
 
   // ------------------------------------------------------------------ rules matrix
@@ -2774,7 +2909,7 @@
     go(i.tab, i.id || ui.sel[i.tab]);
   }
   const VIEWS = {
-    overview: viewOverview, elements: viewElements, relationships: viewRelationships, attributes: viewAttributes,
+    overview: viewOverview, elements: viewElements, relationships: viewRelationships, attributes: viewAttributes, forms: viewForms,
     rules: viewRules, taxonomy: viewTaxonomy, viewpoints: viewViewpoints, stakeholders: viewStakeholders,
     notation: viewNotation, output: viewOutput, issues: viewIssues,
   };
@@ -2859,9 +2994,13 @@
 
     // Import dialog: a project's documents, or those of a language it extends (SReq 12.6).
     const dlg = $("dlgImport");
+    let reading;
     const defaultTitle = $("importTitle").textContent;
     $("btnImport").addEventListener("click", () => openImport(null));
     dlg.addEventListener("close", () => {
+      reading?.abort();
+      reading = null;
+      $("importGo").disabled = false;
       importFor = null;
       $("importTitle").textContent = defaultTitle;
       $("importText").hidden = false;
@@ -2869,22 +3008,39 @@
     });
     $("importGo").addEventListener("click", async (e) => {
       e.preventDefault();
+      const target = importFor;
+      const openingProject = project;
+      const request = new AbortController();
+      reading = request;
+      const button = $("importGo");
+      button.disabled = true;
       const docs = [];
       const report = $("importReport");
       report.hidden = false; report.textContent = "Reading…";
       try {
-        for (const f of $("importFiles").files) docs.push({ name: f.name, text: await f.text() });
-        for (const url of $("importUrls").value.split(/\s+/).filter(Boolean)) {
-          const res = await fetch(url, { headers: { Accept: "text/turtle" } });
+        const readUrl = async (url) => {
+          const res = await fetch(url, { headers: { Accept: "text/turtle" }, signal: request.signal });
           if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-          docs.push({ name: url, text: await res.text(), baseIRI: url });
+          return { name: url, text: await res.text(), baseIRI: res.url || url };
+        };
+        const urls = $("importUrls").value.split(/\s+/).filter(Boolean);
+        for (const f of $("importFiles").files) docs.push({ name: f.name, text: await f.text() });
+        for (const url of urls) docs.push(await readUrl(url));
+        if (target && urls.length === 1 && docs.length === 1) {
+          const references = importer.baseDocumentIris(docs[0], target);
+          docs.push(...await Promise.all(references.map(readUrl)));
         }
+        if (!dlg.open || request.signal.aborted || project !== openingProject || importFor !== target) return;
         if (!docs.length) { report.textContent = "Choose at least one file or URL."; return; }
-        if (importFor) {
-          const imp = importFor;
-          const { project: b } = importer.importTurtle(docs, { namespace: imp.namespace, prefix: imp.prefix });
+        if (target) {
+          const imp = target;
+          const { project: b, identity } = importer.importTurtle(docs, { namespace: imp.namespace, prefix: imp.prefix });
           if (!b.elements.length && !b.relationships.length) { report.textContent = `These documents define no types in ${imp.namespace}.`; return; }
-          loadedBases[imp.namespace] = { project: compactBase(b), loaded: new Date().toISOString().slice(0, 10) };
+          if (imp.base && !core.basesFor(project, [{ namespace: imp.namespace, project: b, identity }]).some((base) => base.prefix === imp.prefix)) {
+            report.textContent = `Choose the ontology and metamodel manifest for ${imp.base.metamodelIri} version ${imp.base.version}.`;
+            return;
+          }
+          loadedBases[imp.namespace] = { project: compactBase(b), identity, loaded: new Date().toISOString().slice(0, 10) };
           const kept = saveBases();
           dlg.close();
           changed(true);
@@ -2896,7 +3052,13 @@
         setProject(p, "Imported.");
         alert("Import summary\n\n" + lines.join("\n"));
       } catch (err) {
+        if (request.signal.aborted) return;
         report.textContent = "Import failed: " + (err.message || err) + (/fetch/i.test(String(err)) ? "\nThe server may not allow cross-origin requests: download the files and choose them above instead." : "");
+      } finally {
+        if (reading === request) {
+          reading = null;
+          button.disabled = false;
+        }
       }
     });
   }
@@ -2908,7 +3070,7 @@
     $("importReport").hidden = true;
     if (imp) {
       $("importTitle").textContent = `Load the documents of ${imp.prefix}:`;
-      $("importBaseText").textContent = `The studio shows the types of ${imp.namespace} beside yours, read only. The documents stay in this browser, not in the project: give at least its ontology, and its taxonomy for its categories.`;
+      $("importBaseText").textContent = `The studio shows the types of ${imp.namespace} beside yours. Enter its manifest URL or provide the ontology and taxonomy documents. Include the manifest to verify a version pin.`;
       $("importBaseText").hidden = false;
       $("importText").hidden = true;
     }

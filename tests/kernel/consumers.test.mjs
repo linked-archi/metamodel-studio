@@ -1,5 +1,5 @@
 /*
- * What la-gram and the workspace read from the studio's asset sets, through @linked-archi/kernel (SReq 9).
+ * What la-gram and the workspace read from the studio's asset sets, through @linked.archi/kernel (SReq 9).
  *
  * Each check generates a set, loads it as la-gram loads an uploaded metamodel and compares what the kernel reads
  * with what the project says: shapes and colours, lines and line ends, proposal orders, permitted pairs,
@@ -7,6 +7,9 @@
  * set with the published one.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
+import { DataFactory } from 'n3';
+import { PropertyCatalog } from '@linked.archi/kernel/model-manager/property-catalog.js';
+import { typeClosure } from '@linked.archi/kernel/model-manager/model-queries.js';
 import { ARCHIMATE4, bundledDocument, conceptIri, core, generator, importer, loadBundled, loadGenerated, templates } from './kernel.mjs';
 
 const project = (name) => core.normalize(JSON.parse(JSON.stringify(templates[name].project)));
@@ -137,6 +140,39 @@ describe('Cloud Platform, loaded beside ArchiMate 4.0 as an extension is', () =>
   });
 });
 
+describe("A form's field naming a property from another vocabulary", () => {
+  it("is offered for the form's type when a property is added in la-gram, required as the field asks, and not for another type (SReq 9.6)", async () => {
+    // Cloud Platform's microservices take schema:about, which no loaded vocabulary declares.
+    const p = project('cloudplatform');
+    p.forms = {
+      groups: [],
+      nodes: [{ id: 'Topic', targetClasses: ['Microservice'], fields: [{ path: 'https://schema.org/about', minCount: 1 }] }],
+    };
+    const k = await loadGenerated(p, { beside: [ARCHIMATE4] });
+    const { namedNode, quad } = DataFactory;
+    const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+    const M = 'https://example.org/model/';
+    k.store.addQuads([
+      quad(namedNode(`${M}checkout`), namedNode(RDF_TYPE), namedNode(conceptIri(p, 'Microservice'))),
+      quad(namedNode(`${M}orders`), namedNode(RDF_TYPE), namedNode(conceptIri(p, 'Database'))),
+    ]);
+    // As la-gram makes its catalog: the type closure, the prefixes, the model's namespace.
+    const closure = typeClosure(k.store);
+    const catalog = new PropertyCatalog(k.store, {
+      closure: () => closure,
+      prefixes: () => ({ schema: 'https://schema.org/' }),
+      modelNamespace: () => M,
+    });
+    expect(catalog.suggest(`${M}checkout`).find((s) => s.iri === 'https://schema.org/about')).toMatchObject({
+      group: 'type',
+      groupLabel: 'For Microservice',
+      curie: 'schema:about',
+      required: true,
+    });
+    expect(catalog.suggest(`${M}orders`).some((s) => s.iri === 'https://schema.org/about')).toBe(false);
+  });
+});
+
 describe('The ArchiMate 4.0 template, loaded alone', () => {
   templateChecks('archimate4');
 });
@@ -173,7 +209,7 @@ describe('Importing the published ArchiMate 4.0 and generating it again', () => 
   });
 
   it('keeps all proposal orders, their members and what they apply to', () => {
-    expect(published.namedOrders.length).toBe(9);
+    expect(published.namedOrders.length).toBe(10);
     expect(regenerated.namedOrders.sort()).toEqual(published.namedOrders.sort());
     for (const order of published.namedOrders) expect(regenerated.orderMembers(order), order).toEqual(published.orderMembers(order));
     const scope = (k, order) => ['domainIncludes', 'rangeIncludes'].map((pr) =>

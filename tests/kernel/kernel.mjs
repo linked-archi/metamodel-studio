@@ -1,5 +1,5 @@
 /*
- * What @linked-archi/kernel — and so la-gram and the workspace — reads from an asset set (SReq 9, SD-7).
+ * What @linked.archi/kernel — and so la-gram and the workspace — reads from an asset set (SReq 9, SD-7).
  *
  * A set is loaded the way la-gram loads an uploaded metamodel: its documents served by IRI, the core documents and
  * any bundled language beside it from the kernel's bundle, the manifest followed from there. What the kernel then
@@ -7,16 +7,16 @@
  */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { DataFactory } from 'n3';
-import { rdfEngine, metamodelManager } from '@linked-archi/kernel';
-import { BundledAssetSource, ChainedAssetSource, UploadedAssetSource } from '@linked-archi/kernel/metamodel-manager/asset-sources.js';
-import { readProposalOrders } from '@linked-archi/kernel/model-manager/proposal-order.js';
-import { readRelationshipTable } from '@linked-archi/kernel/model-manager/relationship-table.js';
+import { rdfEngine, metamodelManager } from '@linked.archi/kernel';
+import { BundledAssetSource, ChainedAssetSource, UploadedAssetSource } from '@linked.archi/kernel/metamodel-manager/asset-sources.js';
+import { readProposalOrders } from '@linked.archi/kernel/model-manager/proposal-order.js';
+import { readRelationshipTable } from '@linked.archi/kernel/model-manager/relationship-table.js';
 
 const require = createRequire(import.meta.url);
-export const core = require('../../js/core.js');
-export const generator = require('../../js/generator.js');
-export const importer = require('../../js/importer.js');
+const engine = process.env.LA_STUDIO_ENGINE ? require(resolve(process.env.LA_STUDIO_ENGINE)) : require('../../index.js');
+export const { core, generator, importer } = engine;
 export const templates = require('../../templates/templates.js');
 
 export const ARCHIMATE4 = 'https://meta.linked.archi/archimate4/metamodel#ArchiMate4';
@@ -27,7 +27,7 @@ const { namedNode } = DataFactory;
 
 /** The published documents the kernel bundles (byte-identical to meta.linked.archi). */
 export function bundledDocument(relativePath) {
-  const url = new URL(`../../node_modules/@linked-archi/kernel/assets/${relativePath}`, import.meta.url);
+  const url = new URL(`../../node_modules/@linked.archi/kernel/assets/${relativePath}`, import.meta.url);
   return { name: relativePath.split('/').pop(), text: readFileSync(url, 'utf8') };
 }
 
