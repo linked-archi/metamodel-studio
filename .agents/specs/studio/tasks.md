@@ -4,6 +4,25 @@
 
 ---
 
+## Kernel 0.1.6 — 2026-12-03
+
+**Done, uncommitted, for review.** The kernel release la-gram and the workspace take, with Oxigraph 0.5.13.
+
+- [x] `@linked.archi/kernel` 0.1.6 from npm, its exact version in `package.json` and the lockfile. It was 0.1.5
+  from the archive in `tests/kernel/`, which is removed (SReq 9.5, SD-7)
+- [x] The lockfile names the published 0.1.6 (`sha512-ilL/cby8…`). The build installed before it was published
+  (`sha512-Ngge8uKF…`) differs from it, and `npm ci` from an empty cache stopped at its integrity
+- [x] CI's last step installs it with `npm ci`, as it installed the archive, and runs the kernel checks. Rehearsed
+  from a clean copy of what Git holds, with an empty npm cache
+- [x] The kernel checks, `npm run fixtures` and the page's check of a base not bundled read it by its new name
+- [x] Fixtures refreshed from it: core 0.8.0, core-vis 0.10, and ArchiMate 4.0's ontology, taxonomy and manifest;
+  the templates rebuilt (SD-6). ArchiMate 4.0 has ten proposal orders, `ActiveStructureServiceProposalOrder` the
+  new one; import keeps all ten, with their members and what they apply to — *studio.test.js,
+  test_metamodel_studio.py, consumers.test.mjs*. The published core ontology spells *realization* and *realized*,
+  as linked-archi-meta does; the templates are unchanged by it
+- [x] `npm test` (49), the Python tests (13), `npm run test:kernel` (32) and the page's checks (19) pass
+- [x] Kernel 0.1.6 published (the kernel's `RELEASING.md`), on npm since 2026-12-03
+
 ## Phase C release scope, 2026-11-29
 
 - [x] Pack `@linked.archi/metamodel-engine@0.1.0` and install the shared `@linked.archi/kernel@0.1.5`.
@@ -217,18 +236,25 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
 - **Drag and drop needs a mouse or a pen.** On a touch screen a list scrolls instead, and a row's menu moves it.
 - **Subtypes have no order of their own:** element and relationship subtypes are listed by name, catalog categories
   in the order they were made.
-- **The page's checks run locally,** with Playwright and a browser, not in CI.
+- **The page's checks run locally,** with Playwright and a browser, not in CI. On Node 22.22, `npm run test:ui`
+  stops at once: `node --test` takes `tests/ui/` for a module. `node --test tests/ui/studio.ui.test.js` runs them.
 - **The page's zip is not compressed,** 965 KB: the studio's zip writer stores its entries, as the asset set's
   export does.
-- **The kernel is not published yet.** Its local `0.1.5` archive is kept in `tests/kernel/` until it is (SD-7). When
-  la-gram and the workspace move to another archive, the studio follows: the archive, `package.json`,
-  `npm install`, `npm run fixtures` and `npm run templates`.
+- **A new kernel release is taken by hand** (SReq 9.5, SD-7): its exact version in `package.json` and the lockfile,
+  then `npm run fixtures` and `npm run templates`. Take it once it is on npm: a build installed before can differ,
+  as 0.1.6's did, and `npm ci` then stops at its integrity.
 - **An imported own shape is previewed as its fallback shape.**
 - **`templates/templates.js` is 362 KB**, most of it ArchiMate 4.0's 5,932 rules, and the page loads it at start.
 - **la-gram takes one uploaded file at a time.** A set that is not yet published is uploaded document by document,
   the manifest last (README, *Using the result in la-gram*).
 
 ## Change log
+
+- **2026-12-03. Kernel 0.1.6, from npm (SReq 9.5, SD-6, SD-7).** The kernel checks, locally and in CI, install
+  `@linked.archi/kernel` 0.1.6 from npm, pinned exactly; they took 0.1.5 from its archive in `tests/kernel/`, which
+  is removed. The fixtures are its copies: its core ontology spells *realization* and *realized*, and the templates
+  are unchanged. The open question of installing the kernel from a registry is gone. *package.json, ci.yml,
+  fixtures/core*
 
 - **2026-11-29** — Prepared the engine for the `@linked.archi` npm organization and ran the Studio
   and packed-engine checks with both packages in that scope.

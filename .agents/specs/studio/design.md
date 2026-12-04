@@ -57,13 +57,11 @@ Each release carries the page, the command line and the engine as packages, and 
   installed `@linked.archi/kernel` package, whose `assets/` are byte-identical to meta.linked.archi;
   `npm run fixtures -- --check` compares them. The fixtures are committed, so CI, the Python tests and
   `npm run templates` need neither the kernel nor the network.
-- **SD-7 The kernel checks are a development dependency.** `tests/kernel/` uses Vitest and the kernel's archive.
-  The page, the CLI and `npm test` stay dependency-free.
-  - **The archive is kept in `tests/kernel/`** until the kernel is published (K02): the one la-gram and the
-    workspace install, the same bytes, whose SHA-256 the kernel's `tasks.md` records. So CI runs the checks too.
-    Changed on 2026-11-26: they used a tarball in the kernel's folder beside this one, which CI could not reach.
-  - **Not in `vendor/`,** where la-gram and the workspace keep theirs: `vendor/` here is the page's, and ships in
-    the page's zip and the npm package.
+- **SD-7 The kernel checks are a development dependency.** `tests/kernel/` uses Vitest and `@linked.archi/kernel`
+  from npm, its exact version in `package.json` and the lockfile, so the checks and the fixtures name one release.
+  The page, the CLI and `npm test` stay dependency-free. CI installs the packages in its last step, so it runs the
+  checks too. Changed on 2026-12-03: they used the kernel's archive, kept in `tests/kernel/` until the kernel was
+  published, and before 2026-11-26 a tarball in the kernel's folder beside this one, which CI could not reach.
 - **SD-8 The Studio's standalone parser.** The page loads `vendor/n3.min.js` as a script. The standalone CLI
   resolves the importer's `#studio-n3` to `js/n3-node.js`, which reads the same file. The separate engine
   package resolves that import to its pinned `n3` dependency.
@@ -177,8 +175,8 @@ Each release carries the page, the command line and the engine as packages, and 
     latest release's.
   - **The version.** `package.json` holds the next release's, as rdf2docs' `gradle.properties` does, and a release
     builds at its tag's. Any other build is `<version>-dev.g<commit>`, so one file name never names two builds. The
-    package is packed from a copy with that version, without the scripts and development dependencies: one of them
-    names the kernel's archive in `tests/kernel/`, which the package does not carry.
+    package is packed from a copy with that version, without the scripts and development dependencies, which are
+    for working on the studio, not for using it.
   - **The same bytes.** npm packs reproducibly, and the zip is dated by its commit, so the copies `demo.yml`
     builds equal the files attached to the release.
   - **A link opens a starting point,** `?template=<key>`, so the demo can link to each example, and the Overview
@@ -224,7 +222,6 @@ Each release carries the page, the command line and the engine as packages, and 
 | Question | Where it is decided |
 |---|---|
 | Published engine archive qualification | A2 and SD-11. Confirm publisher access and approve the public npm archive. |
-| Installing the kernel from a registry rather than from its archive in `tests/kernel/` (SD-7) | When the kernel is published (K02b) |
 | Previewing an imported own shape from its path templates (now: its fallback) | A2 |
 | What import drops from published sets: icons, alternative styles, rendering modes, presentation contexts, element and principle shapes, relationship tables, a relationship's super-property in core, forms at other IRIs | A2–A4, as the workspace needs them |
 | Classifying the project's types in a base's categories, so that la-gram's palette puts them in the base's sections | A3, with the pinned base |

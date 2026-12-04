@@ -84,7 +84,7 @@ test("installed from its tarball, la-studio runs and the engine loads (SReq 10.5
   const dir = path.join(proj, "node_modules", PKG.name);
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
   assert.equal(manifest.version, VERSION);
-  // The development dependencies name a tarball on the maintainer's computer: they stay out.
+  // The development dependencies are for working on the studio: they stay out (SD-19).
   assert.equal(manifest.devDependencies, undefined);
   assert.equal(manifest.scripts, undefined);
   assert.ok(fs.existsSync(path.join(proj, "node_modules", ".bin", process.platform === "win32" ? "la-studio.cmd" : "la-studio")));

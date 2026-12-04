@@ -12,9 +12,9 @@ the ontology, SHACL shapes, SKOS taxonomy, viewpoints, notation set and the `arc
 (`js/core.js`, `generator.js`, `importer.js`, `lint.js`) serves the browser and the command line.
 
 The studio is the writing side of the ecosystem. la-gram and the Linked.Archi workspace read metamodels through
-`@linked.archi/kernel` (`github.com/linked-archi/kernel`), so a generated set is right when the kernel reads from
-it what its author designed. The plan is for this engine to become the authoring engine behind the workspace's
-Administration screens: `specs/studio/plan.md`, and platform decision PD-16 in
+`@linked.archi/kernel` ([linked-archi/kernel](https://github.com/linked-archi/kernel)), so a generated set is right
+when the kernel reads from it what its author designed. The plan is for this engine to become the authoring engine
+behind the workspace's Administration screens: `specs/studio/plan.md`, and platform decision PD-16 in
 `linked-archi-platform/docs/decisions.md` (accepted on 2026-11-24; history in `tasks/metamodel-authoring-decision/`).
 
 ## Principles
@@ -58,8 +58,8 @@ Administration screens: `specs/studio/plan.md`, and platform decision PD-16 in
 
 - **App and engine:** JavaScript (ES2019+), no framework, no build; N3.js 2.13.12 for parsing.
 - **Tests:** `node:test` (no dependencies); Python with pyoxigraph and pyshacl; Vitest with `@linked.archi/kernel`
-  (development dependencies, Node 22+); Playwright for the page (a development dependency, with the installed
-  Chrome or Playwright's Chromium).
+  (development dependencies, Node 22+; the kernel from npm, at its exact version); Playwright for the page (a
+  development dependency, with the installed Chrome or Playwright's Chromium).
 - **Releases:** GitHub Actions, as rdf2docs; the npm package packed by npm, the zip by `js/zip.js`. Nothing to
   install for either.
 
@@ -87,8 +87,7 @@ fixtures/                 copies of published documents (core, ArchiMate 4.0)
 tests/studio.test.js      Node checks, no dependencies
 tests/package.test.js     the packages built, installed from their tarball and run; the demo site
 tests/test_metamodel_studio.py  RDF and SHACL checks with independent tooling
-tests/kernel/             what la-gram and the workspace read from generated sets, through the kernel; the
-                          kernel's archive they install, until the kernel is published (SD-7)
+tests/kernel/             what la-gram and the workspace read from generated sets, through the kernel (SD-7)
 tests/ui/                 the page in a browser: drags, menus and keys
 vendor/n3.min.js          N3.js browser bundle
 .github/workflows/        CI, releases and the demo on GitHub Pages (SD-19)

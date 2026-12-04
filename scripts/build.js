@@ -58,7 +58,7 @@ function copyInto(rel, toDir) {
 
 /**
  * The npm package, packed from a copy of what package.json's `files` names: the copy takes the build's version
- * and leaves out the scripts and development dependencies, which name a tarball on this computer.
+ * and leaves out the scripts and development dependencies, which are for working on the studio (SD-19).
  */
 function npmPackage(version, out) {
   const stage = path.join(out, "package");

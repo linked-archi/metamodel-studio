@@ -137,9 +137,9 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
 4. Importing the published ArchiMate 4.0 and generating it again keeps, as the kernel reads them, every element
    type's shape, every relationship type's line and ends, all its proposal orders, and its palette: the sections,
    their order and the order of the types in each, and the order of the relationship types.
-5. These checks run with `npm run test:kernel` after `npm install`, locally and in CI. Until `@linked.archi/kernel`
-   is published (its K02), they install the kernel's archive from `tests/kernel/`, the one la-gram and the workspace
-   install.
+5. These checks run with `npm run test:kernel` after `npm install`, locally and in CI, on the kernel release
+   `package.json` names exactly (`@linked.archi/kernel`, from npm), whose copies of the published documents are the
+   fixtures.
 6. A form's field whose path names a property of another vocabulary, which the set does not declare
    (`https://schema.org/about`), is a property la-gram offers for the form's types when one is added — under *For
    ‹type›*, required when the field's minimum count is 1 or more — and offers for no other type through the form

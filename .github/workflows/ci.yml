@@ -45,7 +45,8 @@ jobs:
         run: npm run build
 
       # Last, so the steps above show that the page, the command line and npm test need no packages. npm ci installs
-      # the kernel from its archive in tests/kernel/ (SReq 9.5, SD-7), Vitest, and Playwright without a browser.
+      # the kernel from npm at the exact version package.json names (SReq 9.5, SD-7), Vitest, and Playwright without
+      # a browser.
       - name: What la-gram and the workspace read from the output, through the kernel
         run: |
           npm ci

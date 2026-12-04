@@ -149,7 +149,7 @@ its menu. A drag of a row chosen with others moves all of them. Escape stops a d
   attributes, taxonomy, proposal orders and viewpoints, and a database drawn as an own
   cylinder. It is the quickest way to see every section filled in.
 - **ArchiMate 4.0**: the published ArchiMate 4.0 documents in `fixtures/`: 61 element
-  types (17 abstract), 15 relationship types, 5,932 relationship rules, 9 proposal
+  types (17 abstract), 15 relationship types, 5,932 relationship rules, 10 proposal
   orders, the 25 Appendix C viewpoints, and the notation with its 6 own shapes.
 - **Import Turtle…**: any published Linked.Archi documents, by file or URL, RDF 1.2
   included. URLs work only if the server allows cross-origin requests; otherwise download
@@ -281,7 +281,7 @@ Its calls may still change: the engine becomes a package of its own.
 | `scripts/build.js` | The demo site and both packages, into `dist/` |
 | `scripts/sync-fixtures.mjs` | Refreshes `fixtures/` from the kernel's copies of the published documents |
 | `fixtures/` | Published documents, byte for byte: core, core-vis and ArchiMate 4.0 (`fixtures/README.md`) |
-| `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked.archi/kernel`, with its archive), `ui/` (the page in a browser) |
+| `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked.archi/kernel`), `ui/` (the page in a browser) |
 | `vendor/n3.min.js` | [N3.js](https://github.com/rdfjs/N3.js) 2.13.12, its browser bundle, MIT (`vendor/N3-LICENSE.md`) |
 | `.github/workflows/` | CI, releases and the demo (*Releases and the demo*) |
 | `.agents/` | Conventions, specification and plan, for people and coding agents (`AGENTS.md`) |
@@ -303,9 +303,9 @@ npm run serve                                    # the page, at http://127.0.0.1
 ```
 
 A test fails when the committed templates are stale. The kernel checks need Node 22 and
-`@linked.archi/kernel`, which `npm install` installs from its archive in `tests/kernel/`
-until the kernel is published: the archive la-gram and the workspace install. The page's
-checks need Playwright and a browser, so they run locally, and skip without them.
+`@linked.archi/kernel`, which `npm install` takes from npm at the version `package.json`
+names; `fixtures/` are that release's copies. The page's checks need Playwright and a
+browser, so they run locally, and skip without them.
 
 CI runs `npm test`, the Python tests, the command line, the build and the kernel checks on
 every push to `main` and every pull request (*Releases and the demo*).
