@@ -6,7 +6,7 @@
 
 ## Kernel 0.1.6 — 2026-12-03
 
-**Done, uncommitted, for review.** The kernel release la-gram and the workspace take, with Oxigraph 0.5.13.
+Studio uses the npm release of the kernel with Oxigraph 0.5.13.
 
 - [x] `@linked.archi/kernel` 0.1.6 from npm, its exact version in `package.json` and the lockfile. It was 0.1.5
   from the archive in `tests/kernel/`, which is removed (SReq 9.5, SD-7)
@@ -22,6 +22,50 @@
   as linked-archi-meta does; the templates are unchanged by it
 - [x] `npm test` (49), the Python tests (13), `npm run test:kernel` (32) and the page's checks (19) pass
 - [x] Kernel 0.1.6 published (the kernel's `RELEASING.md`), on npm since 2026-12-03
+
+### Rebase verification — 2026-12-04
+
+- [x] `npm ci` installed the exact npm kernel version. `npm run fixtures -- --check` matched all nine fixtures.
+- [x] Node tests (49), Python tests (13), kernel tests (33) and Chrome browser tests (19) passed. The CLI generated and
+  linted the Cloud Platform template. The standalone package, demo site and shared engine built.
+- [x] The public engine archive matched the reviewed SHA-256
+  `328a554f70590a8cbb7f8d089346122def2278b322a5b57e4f7e132993bf3540`. All 33 kernel checks passed with the
+  engine installed from that archive in a clean consumer.
+- The workspace's vendored kernel `0.1.6` differs from the npm package in seven Turtle assets.
+
+## The kernel from the public npm registry — 2026-12-01 (SReq 9.5, SD-7)
+
+The published kernel `0.1.5` matched the archive previously kept in `tests/kernel/` (SHA-256 `a2b0665e…`).
+Studio moved to the exact npm version. To update the development dependency, run
+`npm install --save-dev --save-exact @linked.archi/kernel@<version>`, then `npm run fixtures` and `npm run templates`.
+
+- [x] At the time, `package.json` pinned `"@linked.archi/kernel": "0.1.5"` and the lockfile recorded its published
+  integrity from `registry.npmjs.org`
+- [x] `npm ci` installs it from the registry, with no token: the package is public. `npm audit` finds nothing
+- [x] `tests/kernel/kernel-pin.test.mjs` keeps the pin: an exact version, resolved from the registry
+- [x] README, requirement 9.5, SD-7 (its open question gone), the CI step's note, the conventions; the known
+  limitation *The kernel is not published yet* is gone
+
+## Kernel 0.1.5 release candidate — 2026-12-01 (SReq 9.5, SD-7)
+
+- [x] Update the test archive and lockfile to kernel `ae584d7`, SHA-256
+  `a2b0665e307687426cd2aa19a88562321ddb659e0383b2bcdef48c885fc93314`.
+  The workspace and la-gram use the same archive.
+- [x] Fixtures match. The site builds and 49 Node, 13 Python, 32 kernel and 19 browser tests pass.
+  The same 32 kernel tests pass with the public engine archive in a clean consumer.
+- [x] The browser Studio extension is used in the workspace and la-gram interoperability suite
+  with the same kernel and engine archive.
+
+## The kernel's 0.1.5, with folder entries — 2026-12-01 (SReq 9.5, SD-7)
+
+la-gram installs the kernel's `0.1.5` repacked on 2026-12-01: a folder's list entries named as the converters name
+them (`folderEntryIri`, the kernel's KReq 4.15, KD-26), for la-gram's import of an exchange file's folders. Nothing the
+studio generates or reads changes. The studio follows it onto the same bytes.
+
+- [x] The archive in `tests/kernel/`, SHA-256 `1f36746c…`, as the kernel's `tasks.md` records; it replaces
+  `efdcd00e…`. `npm install ./tests/kernel/linked.archi-kernel-0.1.5.tgz` changed only the lockfile's integrity
+- [x] `npm run fixtures -- --check`: the fixtures match the kernel's assets, so the templates are unchanged
+- [x] `npm test` (49) and `npm run test:kernel` (32) pass
 
 ## The kernel's 0.1.5, repacked again — 2026-11-30 (SReq 9.5, SD-7)
 
@@ -264,6 +308,9 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
   the manifest last (README, *Using the result in la-gram*).
 
 ## Change log
+
+- **2026-12-04. Verified the npm kernel pin (SReq 9.5, SD-7).** Added a test for the exact registry install and
+  documented how to publish the shared engine. The Studio and packed-engine suites pass on kernel 0.1.6.
 
 - **2026-12-03. Kernel 0.1.6, from npm (SReq 9.5, SD-6, SD-7).** The kernel checks, locally and in CI, install
   `@linked.archi/kernel` 0.1.6 from npm, pinned exactly; they took 0.1.5 from its archive in `tests/kernel/`, which

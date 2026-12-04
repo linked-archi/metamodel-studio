@@ -59,9 +59,10 @@ Each release carries the page, the command line and the engine as packages, and 
   `npm run templates` need neither the kernel nor the network.
 - **SD-7 The kernel checks are a development dependency.** `tests/kernel/` uses Vitest and `@linked.archi/kernel`
   from npm, its exact version in `package.json` and the lockfile, so the checks and the fixtures name one release.
-  The page, the CLI and `npm test` stay dependency-free. CI installs the packages in its last step, so it runs the
-  checks too. Changed on 2026-12-03: they used the kernel's archive, kept in `tests/kernel/` until the kernel was
-  published, and before 2026-11-26 a tarball in the kernel's folder beside this one, which CI could not reach.
+  `tests/kernel/kernel-pin.test.mjs` checks the version and the lockfile's registry URL against the install.
+  The page, the CLI and `npm test` stay dependency-free. CI installs the packages in its last step and runs the
+  kernel checks. Before the switch to npm, the kernel came from an archive in `tests/kernel/`. Before
+  2026-11-26, the archive lived in the kernel checkout beside this repository, outside CI's checkout.
 - **SD-8 The Studio's standalone parser.** The page loads `vendor/n3.min.js` as a script. The standalone CLI
   resolves the importer's `#studio-n3` to `js/n3-node.js`, which reads the same file. The separate engine
   package resolves that import to its pinned `n3` dependency.
