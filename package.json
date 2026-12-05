@@ -42,7 +42,7 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@linked.archi/kernel": "0.1.6",
+    "@linked.archi/kernel": "0.1.7",
     "playwright": "1.63.0",
     "typescript": "5.9.3",
     "vitest": "^4.1.12"

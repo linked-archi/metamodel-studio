@@ -4,6 +4,17 @@
 
 ---
 
+## Kernel 0.1.7 — 2026-12-04
+
+Studio uses the kernel release with the shared styles and core-vis 0.11.
+
+- [x] `@linked.archi/kernel` 0.1.7 from npm, its exact version in `package.json` and the lockfile
+  (`sha512-Ar71ol/A…`) (SReq 9.5, SD-7)
+- [x] Fixtures refreshed from it: the core ontology (its note on `arch:crossLanguageMappings`), core-vis 0.11 and
+  ArchiMate 4.0's manifest with its cross-language mappings; the templates rebuilt, unchanged (SD-6)
+- [x] `npm ci`, `npm test` (49), the Python tests (13), `npm run test:kernel` (33), the build and the page's
+  checks (19) pass
+
 ## Kernel 0.1.6 — 2026-12-03
 
 Studio uses the npm release of the kernel with Oxigraph 0.5.13.
