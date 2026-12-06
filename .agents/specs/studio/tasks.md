@@ -4,6 +4,18 @@
 
 ---
 
+## Kernel 0.1.8 — 2026-12-05
+
+The kernel release with a view read in IRI order, an uploaded file found by the document its name is in, and
+palettes from one copy of the metamodels. Studio's next work comes after the workspace's (decision confirmed on
+2026-12-05).
+
+- [x] `@linked.archi/kernel` 0.1.8 from npm, its exact version in `package.json` and the lockfile
+  (`sha512-0rNwdCEX…`) (SReq 9.5, SD-7)
+- [x] Fixtures: `npm run fixtures` finds them matching its assets, which `0.1.8` did not change (SD-6)
+- [x] `npm test` (49), the Python tests (13), `npm run test:kernel` (33), the page's checks (`npm run test:ui`, 19)
+  and the build pass
+
 ## Kernel 0.1.7 — 2026-12-04
 
 Studio uses the kernel release with the shared styles and core-vis 0.11.
