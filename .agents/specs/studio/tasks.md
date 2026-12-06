@@ -4,6 +4,24 @@
 
 ---
 
+## Release 0.2.0 — 2026-12-06
+
+The first release since `v0.1.0` (2026-11-25): the kernel from npm, now `0.1.8`, extensions A2–A4, a form's field
+from another vocabulary, and the Phase C engine and browser authoring. Decision confirmed on 2026-12-06: `0.2.0`.
+
+- [x] `package.json`'s `version` `0.2.0`, the release's (it still named `0.1.0`); the README's install address
+  names `v0.2.0` (SD-19)
+- [x] On the release's source: `npm ci`, `npm test` (49), the Python tests (13), `npm run test:kernel` (33), the
+  build and the page's checks (19); CI on `Kernel 0.1.8`
+- [ ] The tag `v0.2.0`: `release.yml` makes the GitHub release with both packages, then the demo
+- [ ] Checked: the release's two files, the demo's copies of them, an install from the release's address and
+  `la-studio --version`, the page with no error logged
+- [ ] `package.json`'s `version` set to the one after, `0.2.1`
+- [x] The engine's manifest names its repository, public like the studio. Packed with `--public-npm` from the
+  release's source (SHA-256 `c318b420…`), it passes Studio's kernel checks (33) installed from the archive
+- [ ] `@linked.archi/metamodel-engine` 0.1.0 on npm, eighth in the platform's release order (`npm-releases.md`), the
+  registry's copy compared with the archive packed from `v0.2.0`
+
 ## Kernel 0.1.8 — 2026-12-05
 
 The kernel release with a view read in IRI order, an uploaded file found by the document its name is in, and

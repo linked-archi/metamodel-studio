@@ -1,6 +1,6 @@
 {
   "name": "linked-archi-metamodel-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Design complete Linked.Archi metamodels and export them as semantic asset sets (OWL, SHACL, SKOS, viewpoints, notation, arch:Metamodel manifest).",
   "license": "Apache-2.0",
   "private": true,

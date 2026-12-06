@@ -243,7 +243,7 @@ release's:
 npm installs the package from its address, with no registry and no token:
 
 ```bash
-npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.1.0/linked-archi-metamodel-studio-0.1.0.tgz
+npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.2.0/linked-archi-metamodel-studio-0.2.0.tgz
 la-studio template cloudplatform -o cloudplatform.studio.json
 la-studio generate cloudplatform.studio.json -o out/
 la-studio serve                          # the page, at http://127.0.0.1:8000/

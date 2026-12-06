@@ -4,6 +4,11 @@
   "private": true,
   "description": "Shared authoring engine for Linked.Archi metamodels and extensions",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linked-archi/metamodel-studio.git",
+    "directory": "packages/engine"
+  },
   "type": "commonjs",
   "main": "./index.cjs",
   "exports": {
