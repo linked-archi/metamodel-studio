@@ -20,8 +20,9 @@ from another vocabulary, and the Phase C engine and browser authoring. Decision 
 - [x] `package.json`'s `version` set to the one after, `0.2.1`
 - [x] The engine's manifest names its repository, public like the studio. Packed with `--public-npm` from the
   release's source (SHA-256 `c318b420…`), it passes Studio's kernel checks (33) installed from the archive
-- [ ] `@linked.archi/metamodel-engine` 0.1.0 on npm, eighth in the platform's release order (`npm-releases.md`), the
-  registry's copy compared with the archive packed from `v0.2.0`
+- [x] `@linked.archi/metamodel-engine` 0.1.0 on npm (2026-12-06, `sha512-mvTm4x4D…`), eighth in the platform's
+  release order (`npm-releases.md`): the registry's copy is the archive packed from `v0.2.0` byte for byte, and
+  Studio's kernel checks (33) pass on it installed by name in a clean project; the README installs it from npm
 
 ## Kernel 0.1.8 — 2026-12-05
 

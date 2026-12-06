@@ -310,10 +310,11 @@ browser, so they run locally, and skip without them.
 CI runs `npm test`, the Python tests, the command line, the build and the kernel checks on
 every push to `main` and every pull request (*Releases and the demo*).
 
-The local `@linked.archi/metamodel-engine` archive provides typed `core`, `generator`, `importer`
-and `lint` exports over the same engine the standalone Studio uses. Install the archive with
+The `@linked.archi/metamodel-engine` package on npm provides typed `core`, `generator`, `importer`
+and `lint` exports over the same engine the standalone Studio uses. Install it with
+`npm install @linked.archi/metamodel-engine@0.1.0`, or an archive `npm run build:engine` packs with
 `npm install ./dist/linked.archi-metamodel-engine-0.1.0.tgz`. The package resolves N3 from its pinned
-dependency. Set `LA_STUDIO_ENGINE` to its installed `index.cjs` to run the Studio kernel suite on the archive.
+dependency. Set `LA_STUDIO_ENGINE` to its installed `index.cjs` to run the Studio kernel suite on it.
 
 ### Publish the shared engine
 
