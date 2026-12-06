@@ -13,10 +13,11 @@ from another vocabulary, and the Phase C engine and browser authoring. Decision 
   names `v0.2.0` (SD-19)
 - [x] On the release's source: `npm ci`, `npm test` (49), the Python tests (13), `npm run test:kernel` (33), the
   build and the page's checks (19); CI on `Kernel 0.1.8`
-- [ ] The tag `v0.2.0`: `release.yml` makes the GitHub release with both packages, then the demo
-- [ ] Checked: the release's two files, the demo's copies of them, an install from the release's address and
-  `la-studio --version`, the page with no error logged
-- [ ] `package.json`'s `version` set to the one after, `0.2.1`
+- [x] The tag `v0.2.0` (`43dada4`): `release.yml` made the GitHub release *Metamodel Studio 0.2.0* with both
+  packages, then deployed the demo; CI passed on the same commit
+- [x] Checked: the demo's copies of the release's two files are the same bytes, an install from the release's
+  address says `la-studio 0.2.0`, and the live page loads with no error logged or request failed
+- [x] `package.json`'s `version` set to the one after, `0.2.1`
 - [x] The engine's manifest names its repository, public like the studio. Packed with `--public-npm` from the
   release's source (SHA-256 `c318b420…`), it passes Studio's kernel checks (33) installed from the archive
 - [ ] `@linked.archi/metamodel-engine` 0.1.0 on npm, eighth in the platform's release order (`npm-releases.md`), the
