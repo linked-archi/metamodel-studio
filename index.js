@@ -1,5 +1,5 @@
 /*
- * The studio's engine under Node: require("linked-archi-metamodel-studio") gives what the page has as
+ * The studio's engine under Node: require("@linked.archi/metamodel-studio") gives what the page has as
  * window.LAStudio, without its user interface (SD-1, SD-19). These calls are not frozen yet: A2 makes the engine a
  * package of its own.
  */

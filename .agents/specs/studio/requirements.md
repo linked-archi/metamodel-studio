@@ -148,16 +148,17 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
 ### Requirement 10: Where it runs
 
 1. The browser app runs from disk or a static host, with no build and no server, and keeps the project in the
-   browser's local storage.
+   browser's local storage; in a host's page it keeps nothing (14.4).
 2. The command line runs the same engine under Node with no packages installed.
 3. Project files of formats `linked-archi-metamodel-studio/1`, `/2` and `/3` open and are migrated to `/4`.
 4. A link opens a starting point: `?template=<key>` after the page's address. On a first visit it is the project
    opened, and kept. Over a project kept from before, it replaces it without asking only when that project is a
    starting point as it came; otherwise only when the visitor agrees, and Undo brings the project back. The
    parameter then leaves the address. The Overview says where to start until the viewer hides it.
-5. The command line, the engine and the page install as one npm package with no dependencies, from the address of
-   its tarball. `la-studio` runs every command; `require` gives the engine as the page has it; `la-studio serve`
-   serves the page on the computer it runs on, and nothing outside the package's folder.
+5. The command line, the engine and the page install as one npm package with no dependencies,
+   `@linked.archi/metamodel-studio`, from the address of its tarball, or from npm once it is released there (SD-24).
+   `la-studio` runs every command; `require` gives the engine as the page has it; `la-studio serve` serves the page
+   on the computer it runs on, and nothing outside the package's folder.
 6. One command builds the demo site and both packages: the npm package and the page as a zip. A release builds
    them at its tag's version, attaches both to a GitHub release, and publishes the demo with the same two files on
    GitHub Pages. Any other build is marked as a development build of its commit, and building a version again
@@ -234,3 +235,28 @@ A project says how the workspace's forms show its types (A4, after the platform'
    field has both a datatype and a class or a nested form, or a project with forms ships no shapes document.
 6. The Forms page edits groups, shapes and their fields. Renaming a group or a nested form updates its field
    references. The generated Turtle and the project keep the same terms.
+
+### Requirement 14: In a host's page
+
+A page that serves the studio on its own origin, its host, frames it to make an extension of a language the host
+provides, or the next revision of one, and publishes the Turtle the studio hands back: the workspace's
+Administration → Metamodel sets (platform decision PD-21). The contract is `host.d.ts` (SD-23).
+
+1. `index.html?host` opens the studio for a host. It takes one message, from the window that frames it, on its own
+   origin, carrying a message port, and ignores any other; everything after it goes over the port. A host that
+   speaks another protocol is told so. Opened with `?host` but not framed, the page says what the address is for.
+2. The host gives the address its sets are under and the documents of the language the extension extends. The studio
+   shows that language as a base and pins the extension to it (12.1–12.7); its own templates are not bases there.
+3. Without a revision, a new extension opens: blank, pinned to the base, at `<address><extension>/<language
+   version>/`, its extension named by the file slug. The base IRI follows the slug and the language version.
+4. In a host's page the studio keeps nothing in the browser, loads nothing over the network, and offers no file to
+   open, import, save or download and no starting point. The host's theme applies.
+5. With a revision, the studio opens its documents only when importing them and generating them again states
+   exactly what they do; otherwise it says how many statements it would drop and add, with some of them, and opens
+   nothing. A draft it handed back before opens in the revision's place.
+6. After each change, the studio tells the host whether the project differs from what was opened, and what stops
+   the host taking its files, each by a kind the host can put in its own words: an address part that is not one, or
+   an address that has a set already; a revision's address, metamodel or language version changed; its documents
+   unchanged, or changed under the version it published; one of its types, fields, viewpoints or concepts no longer
+   defined; errors in Checks. Asked for the files, it hands back the generated Turtle documents, or what stops them.
+7. The npm package carries the contract, `host.d.ts`, for the host's TypeScript (SD-24).

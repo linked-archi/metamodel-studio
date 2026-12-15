@@ -68,12 +68,16 @@ test("a build is the version it is given, or the next release's as a development
   assert.equal(built.version, VERSION);
 });
 
-test("the npm package holds the command line, the engine and the page, and nothing else (SReq 10.5)", () => {
+test("the npm package holds the command line, the engine, the page and a host's contract, and nothing else (SReq 10.5, 14.7)", () => {
   for (const f of page.PAGE_FILES) assert.ok(PKG.files.includes(f) || PKG.files.includes(`${f}/`) || f === "LICENSE", `package.json's files leave out ${f}`);
-  const expected = page.pageFiles().concat(["index.js", "scripts/cli.js", "scripts/page.js", "README.md", "package.json"]).sort();
+  const expected = page.pageFiles().concat(["index.js", "host.d.ts", "scripts/cli.js", "scripts/page.js", "README.md", "package.json"]).sort();
   assert.deepEqual(built.pkg.files.slice().sort(), expected);
-  assert.equal(built.pkg.name, `${PKG.name}-${VERSION}.tgz`);
+  // npm names a scoped package's tarball <scope>-<name>-<version>.tgz.
+  assert.equal(PKG.name, "@linked.archi/metamodel-studio");
+  assert.equal(built.pkg.name, `linked.archi-metamodel-studio-${VERSION}.tgz`);
   assert.match(built.pkg.integrity, /^sha512-/);
+  // The repository's package.json stays private: npm publish from a checkout publishes nothing (SD-24).
+  assert.equal(PKG.private, true);
 });
 
 test("installed from its tarball, la-studio runs and the engine loads (SReq 10.5)", () => {
@@ -87,6 +91,9 @@ test("installed from its tarball, la-studio runs and the engine loads (SReq 10.5
   // The development dependencies are for working on the studio: they stay out (SD-19).
   assert.equal(manifest.devDependencies, undefined);
   assert.equal(manifest.scripts, undefined);
+  // The package built is the one published, on the public registry (SD-24).
+  assert.equal(manifest.private, undefined);
+  assert.deepEqual(manifest.publishConfig, { registry: "https://registry.npmjs.org/", access: "public" });
   assert.ok(fs.existsSync(path.join(proj, "node_modules", ".bin", process.platform === "win32" ? "la-studio.cmd" : "la-studio")));
 
   const cli = (...args) => execFileSync(process.execPath, [path.join(dir, "scripts", "cli.js"), ...args], { cwd: tmp, encoding: "utf8" });
@@ -102,6 +109,31 @@ test("installed from its tarball, la-studio runs and the engine loads (SReq 10.5
   assert.equal(engine.generator.generate(project).length, 8);
   assert.deepEqual(engine.lint.lint(project).filter((i) => i.level === "error"), []);
   assert.deepEqual(Object.keys(engine.templates).sort(), ["archimate4", "blank", "cloudplatform"]);
+});
+
+test("a host's TypeScript takes the contract from the package installed (SReq 14.7)", (t) => {
+  let tsc = null;
+  try { tsc = require.resolve("typescript/bin/tsc"); } catch (e) { /* a development dependency: npm install */ }
+  if (!tsc) { t.skip("TypeScript is not installed: npm install"); return; }
+  const proj = path.join(tmp, "host");
+  fs.mkdirSync(proj);
+  fs.writeFileSync(path.join(proj, "package.json"), JSON.stringify({ name: "hosts-the-studio", version: "1.0.0", private: true }));
+  npm(["install", built.pkg.file, "--offline", "--no-audit", "--no-fund", "--loglevel=error"], proj);
+  fs.writeFileSync(path.join(proj, "host.ts"), [
+    "import type { StudioHostOpen, StudioHostReply, StudioHostRequest } from '@linked.archi/metamodel-studio/host';",
+    "export const open: StudioHostOpen = { type: 'metamodel-studio:open', protocol: 1, address: 'https://example.org/meta/t/w/', base: [{ name: 'a.ttl', text: '' }] };",
+    "export const collect: StudioHostRequest = { type: 'collect' };",
+    "export function take(reply: StudioHostReply): string[] {",
+    "  switch (reply.type) {",
+    "    case 'files': return reply.files.map((f) => f.name);",
+    "    case 'refused': return [reply.problem.kind];",
+    "    default: return reply.problems.map((p) => p.kind);",
+    "  }",
+    "}",
+    "",
+  ].join("\n"));
+  // As the workspace compiles: ES modules, resolved as a bundler does.
+  execFileSync(process.execPath, [tsc, "--noEmit", "--strict", "--target", "es2022", "--module", "esnext", "--moduleResolution", "bundler", "host.ts"], { cwd: proj, encoding: "utf8" });
 });
 
 test("la-studio serve serves the page, and nothing outside its folder (SReq 10.5)", async () => {

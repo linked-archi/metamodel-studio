@@ -4,7 +4,8 @@
  *
  *   node scripts/build.js [--version <v>] [--base-url <url>] [--out <dir>]
  *
- *   dist/linked-archi-metamodel-studio-<v>.tgz   the npm package: la-studio, the engine for Node, and the page
+ *   dist/linked.archi-metamodel-studio-<v>.tgz   the npm package @linked.archi/metamodel-studio: la-studio, the
+ *                                                engine for Node, the page, and host.d.ts for a host's page
  *   dist/metamodel-studio-<v>.zip                the page, to open from disk or put on any static host
  *   dist/site/                                   the demo: the page, and packages/ with both files and a page
  *                                                saying how to install them
@@ -58,15 +59,17 @@ function copyInto(rel, toDir) {
 
 /**
  * The npm package, packed from a copy of what package.json's `files` names: the copy takes the build's version
- * and leaves out the scripts and development dependencies, which are for working on the studio (SD-19).
+ * and leaves out the scripts and development dependencies, which are for working on the studio (SD-19). It is not
+ * private, as the repository's package.json is, and goes to the public registry when it is published (SD-24).
  */
 function npmPackage(version, out) {
   const stage = path.join(out, "package");
   for (const rel of PKG.files.concat(["README.md", "LICENSE"])) copyInto(rel.replace(/\/$/, ""), stage);
   const manifest = { name: PKG.name, version };
-  for (const k of ["description", "license", "private", "homepage", "repository", "main", "imports", "bin", "files", "engines"]) {
+  for (const k of ["description", "license", "homepage", "repository", "main", "imports", "bin", "files", "engines"]) {
     if (PKG[k] !== undefined) manifest[k] = PKG[k];
   }
+  manifest.publishConfig = { registry: "https://registry.npmjs.org/", access: "public" };
   fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   // An absolute path: npm reads "dist/package" as a GitHub repository.
   const win = process.platform === "win32";
@@ -167,7 +170,8 @@ function build({ version: given, baseUrl, out = path.join(ROOT, "dist") } = {}) 
   const base = String(baseUrl || PKG.homepage || "./").replace(/\/?$/, "/");
   fs.mkdirSync(out, { recursive: true });
   for (const name of fs.readdirSync(out)) {
-    if (name === "site" || name === "package" || /^(linked-archi-metamodel-studio|metamodel-studio)-.*\.(tgz|zip)$/.test(name)) {
+    // linked-archi-metamodel-studio-*.tgz: the package's name up to 0.2.0 (SD-24).
+    if (name === "site" || name === "package" || /^(linked\.archi-metamodel-studio|linked-archi-metamodel-studio|metamodel-studio)-.*\.(tgz|zip)$/.test(name)) {
       fs.rmSync(path.join(out, name), { recursive: true, force: true });
     }
   }

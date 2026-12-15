@@ -4,6 +4,35 @@
 
 ---
 
+## In a host's page — 2026-12-15 (SReq 14, SD-23, SD-24)
+
+The studio framed by the workspace's Administration → Metamodel sets, to make extensions of the languages it serves
+and their next revisions (platform decision PD-21). Decision confirmed on 2026-12-15: Studio's own page, framed;
+extensions only; the package `@linked.archi/metamodel-studio`. The work is in `.agents/tasks/host-mode/`.
+
+- [x] Engine: `importer.compareDocuments` and `importer.roundTrip`, the strict comparison (SD-23). The three
+  starting points come back exactly (blank 5 ms, Cloud Platform 15 ms, ArchiMate 4.0 402 ms), and so does Cloud
+  Platform pinned to ArchiMate 4.0; the published ArchiMate 4.0 does not (28,691 statements dropped and 21,242
+  added, 552 ms), and a swapped list is found
+- [x] Engine: `importer.setTerms`, a set's terms by kind, as the platform reads them; the three calls typed in
+  `packages/engine/index.cts`
+- [x] Fixed, each with a test that fails without the fix: the file slug of a set at a platform address, now read
+  from the ontology's file name; a set that leaves documents out, now read from its own manifest
+- [x] The page's host mode, `index.html?host` (SReq 14.1–14.6), and the contract, `host.d.ts` (SReq 14.7)
+- [x] The package `@linked.archi/metamodel-studio`: packed as `linked.archi-metamodel-studio-<version>.tgz`, without
+  `private` and with a `publishConfig` for public npm; `release.yml` attaches it by that name (SD-24)
+- [x] `npm test` (55; a host's TypeScript compiles against the contract from the installed package), the Python
+  tests (13), `npm run test:kernel` (33), the page's checks (`npm run test:ui`, 25; the 6 in a host's page run
+  under a strict content security policy, proved in force), and the engine's `tsc`. `npm run templates` leaves
+  `templates/templates.js` byte for byte as it was
+- [x] The names, confirmed on 2026-12-15: `?host`, `metamodel-studio:open`, the messages `ready`, `refused`,
+  `state`, `collect`, `files` and `blocked`, the types and problem kinds in `host.d.ts`, and `compareDocuments`,
+  `roundTrip` and `setTerms`
+- [x] The first release under the new name is `0.3.0` (decision confirmed on 2026-12-15): `package.json`'s
+  `version`, and the lockfile's, which also takes the new name. `npm test` (55) passes on it
+- [ ] Release `0.3.0` (tag `v0.3.0`), then publish `@linked.archi/metamodel-studio` on npm by hand (SD-24). The
+  engine on npm, 0.1.0, has none of the three new calls until its next release
+
 ## Release 0.2.0 — 2026-12-06
 
 The first release since `v0.1.0` (2026-11-25): the kernel from npm, now `0.1.8`, extensions A2–A4, a form's field
@@ -332,7 +361,9 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
   principle shapes, relationship tables, the source attribution on classes, ArchiMate 4.0's strength
   collections, which two relationship categories link to with `rdfs:seeAlso`, a relationship's super-property in
   core (ArchiMate 4.0's `serves` is an `arch:dependencyOf` since core 0.7.0), and forms other than the studio's
-  own (SD-22).
+  own (SD-22). In a host's page, a revision of such a set is refused rather than edited (SD-23).
+- **Import lists a project's parts by IRI.** A set written in another order, as the studio writes its author's,
+  comes back in IRI order the first time, with the same statements (SD-23).
 - **Use the project file for additional label languages.** The page edits labels in the project's language
   and keeps the other language-tagged values (SReq 13).
 - **Drag and drop needs a mouse or a pen.** On a touch screen a list scrolls instead, and a row's menu moves it.
@@ -351,6 +382,13 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
   the manifest last (README, *Using the result in la-gram*).
 
 ## Change log
+
+- **2026-12-15. The studio in a host's page (SReq 14, SD-23, SD-24).** `index.html?host` opens a new extension, or
+  the next revision of one, for the page that frames it, over one message port, and hands back the Turtle it
+  generates, with what the platform would refuse said while editing. A revision opens only when importing and
+  generating it again states it exactly. The npm package is `@linked.archi/metamodel-studio`, with the contract
+  `host.d.ts`. The importer reads a set's slug from its ontology's file name and its documents from its manifest.
+  *js/app.js, js/importer.js, host.d.ts, styles.css, package.json, scripts/build.js, release.yml, tests*
 
 - **2026-12-04. Verified the npm kernel pin (SReq 9.5, SD-7).** Added a test for the exact registry install and
   documented how to publish the shared engine. The Studio and packed-engine suites pass on kernel 0.1.6.

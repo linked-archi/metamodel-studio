@@ -85,6 +85,19 @@ a { color: var(--accent); }
 .btn.icon { padding: 6px 9px; }
 .btn:disabled { opacity: .45; cursor: default; }
 
+/* ---------- in a host's page (SD-23) */
+.host-bar {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 6px 16px;
+  background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: 13px;
+}
+.host-bar code { word-break: break-all; }
+.host-ok { color: var(--accent); }
+.host-problems { margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
+.host-problems li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--danger); padding: 2px 0; }
+.host-problems li .btn { color: var(--ink); }
+.host-wait { max-width: 860px; }
+.readonly { padding: 6px 8px; border: 1px dashed var(--line-2); border-radius: 6px; word-break: break-all; color: var(--ink-2); }
+
 .menu { position: relative; }
 .menu-pop {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 300px;

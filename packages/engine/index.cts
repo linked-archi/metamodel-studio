@@ -100,6 +100,22 @@ export interface StudioFinding {
   message: string;
 }
 
+/** Statements one side has and the other lacks: how many, and up to `limit` of them to read (SD-23). */
+export interface StudioDifference {
+  count: number;
+  examples: string[];
+}
+
+/** Whether two sets of documents state exactly the same (SD-23). */
+export interface StudioComparison {
+  same: boolean;
+  missing: StudioDifference;
+  extra: StudioDifference;
+}
+
+/** What a later revision of a set keeps of each term under its address (SD-23). */
+export type StudioTermKind = 'type' | 'field' | 'viewpoint' | 'concept';
+
 export const core = require('./js/core.js') as {
   emptyProject(): StudioProject;
   normalize(project: unknown): StudioProject;
@@ -123,6 +139,14 @@ export const importer = require('./js/importer.js') as {
     report: string[];
     identity: BasePin | null;
   };
+  compareDocuments(a: readonly StudioInputDocument[], b: readonly StudioInputDocument[], options?: {limit?: number}): StudioComparison;
+  roundTrip(documents: readonly StudioInputDocument[], options?: {lang?: string; namespace?: string; prefix?: string; limit?: number}): StudioComparison & {
+    project: StudioProject;
+    report: string[];
+    identity: BasePin | null;
+    files: StudioDocument[];
+  };
+  setTerms(documents: readonly StudioInputDocument[], namespace: string): Record<string, StudioTermKind[]>;
 };
 
 export const lint = require('./js/lint.js') as {

@@ -6,6 +6,7 @@
  * structural edits (add, delete, rename, pickers, drags) re-render the page. Everything is kept
  * in this browser's localStorage between visits and can be saved as a .studio.json file.
  * Trees, menus, ordered lists and drag and drop come from tree.js (SReq 11, SD-16).
+ * Opened as index.html?host in a host's frame, it keeps nothing and hands its Turtle back instead (SReq 14, SD-23).
  */
 (function () {
   "use strict";
@@ -15,14 +16,17 @@
   const THEME_KEY = "la-metamodel-studio:theme";
   const VIEW_KEY = "la-metamodel-studio:view";
   const BASES_KEY = "la-metamodel-studio:bases";
+  // In a host's frame (SReq 14, SD-23): the project is what the host gives, and nothing is read from or written to
+  // this browser's storage. See "in a host's page" below.
+  const HOST = hostMode();
 
   // ------------------------------------------------------------------ state
 
   // A link may name the starting point to open, ?template=archimate4 (SReq 10.4): on a first visit it is the one
   // opened; over a project kept from before, see openLinked().
-  const linked = linkedTemplate();
-  const stored = loadStored();
-  let project = stored || startFrom(linked || "cloudplatform");
+  const linked = HOST ? null : linkedTemplate();
+  const stored = HOST ? null : loadStored();
+  let project = stored || startFrom(linked || (HOST ? "blank" : "cloudplatform"));
   const ui = {
     tab: "overview",
     sel: {},           // tab -> selected id
@@ -83,6 +87,7 @@
 
   /** The languages loaded from their documents in this browser: namespace -> { project, identity, loaded }. */
   function loadBases() {
+    if (HOST) return {};
     try {
       const found = JSON.parse(localStorage.getItem(BASES_KEY) || "{}") || {};
       for (const x of Object.values(found)) if (x && x.project) x.project = core.normalize(x.project);
@@ -90,12 +95,16 @@
     } catch (e) { return {}; }
   }
   function saveBases() {
+    if (HOST) return false;
     try { localStorage.setItem(BASES_KEY, JSON.stringify(loadedBases)); return true; } catch (e) { return false; }
   }
-  /** Where a base may come from: documents loaded in this browser first, then the studio's own templates. */
+  /**
+   * Where a base may come from: documents loaded in this browser first, then the studio's own templates. In a host's
+   * page, only the base the host gave: that is the one its sets are checked against (SD-23).
+   */
   function baseCandidates() {
-    return Object.entries(loadedBases).map(([namespace, x]) => ({ namespace, project: x.project, identity: x.identity || null, bundled: false }))
-      .concat(Object.values(templates).map((t) => ({ namespace: core.conceptNamespace(t.project), project: t.project, bundled: true })));
+    const loaded = Object.entries(loadedBases).map(([namespace, x]) => ({ namespace, project: x.project, identity: x.identity || null, bundled: false }));
+    return HOST ? loaded : loaded.concat(Object.values(templates).map((t) => ({ namespace: core.conceptNamespace(t.project), project: t.project, bundled: true })));
   }
   function refreshBases() {
     bases = core.basesFor(project, baseCandidates());
@@ -107,21 +116,25 @@
 
   /** What this viewer keeps between visits: folded rows, the taxonomy's view, whether relations show. Not project data. */
   function loadView() {
-    const fallback = { collapsed: {}, opened: {}, showMembers: true, relations: true, taxView: "tree", showBase: true, matrixBase: false, welcome: true };
+    const fallback = { collapsed: {}, opened: {}, showMembers: true, relations: true, taxView: "tree", showBase: true, matrixBase: false, welcome: !HOST };
+    if (HOST) return fallback;
     try { return Object.assign(fallback, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch (e) { return fallback; }
   }
   function saveView() {
+    if (HOST) return;
     try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* storage unavailable: keep working */ }
   }
 
   let saveTimer = null;
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
+    if (HOST) return;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(project)); } catch (e) { /* storage unavailable: keep working */ }
   }
+  /** After a change: keep the project in this browser, or in a host's page tell the host what changed (SD-23). */
   function persist() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveNow, 300);
+    saveTimer = setTimeout(HOST ? hostChanged : saveNow, 300);
   }
   window.addEventListener("pagehide", () => { if (saveTimer) saveNow(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && saveTimer) saveNow(); });
@@ -177,6 +190,7 @@
   }
 
   function changed(rerender) {
+    if (HOST) hostAddress();
     persist();
     refreshBases();
     issues = linter.lint(project, { bases });
@@ -396,6 +410,8 @@
     labelIndex = null;
     kit.closeMenu(false);
     closePopover();
+    // In a host's page, nothing to edit until the host has opened something (SD-23).
+    if (HOST && host.state !== "open") { renderHostWaiting(); return; }
     renderSidebar();
     renderTitle();
     const main = $("main");
@@ -466,6 +482,12 @@
       ["notation", "Notation set", "arch:notationSet", f.notation, ns[m.prefix + "not"], m.assets.notation],
     ];
     const setMeta = (k) => (v) => { m[k] = v; };
+    // In a host's page the address is the host's: a new extension's follows its slug and language version, and a
+    // revision keeps its address, metamodel and language version (SD-23).
+    const hosted = HOST && host.state === "open";
+    const fixed = hosted && Boolean(host.revision);
+    const shown = (v) => h("div", { class: "readonly mono" }, v);
+    const follow = hosted && !fixed ? { onCommit: () => render() } : undefined;
     return h("div", {},
       pageHead("Overview", "A metamodel is published as a set of semantic assets tied together by an arch:Metamodel manifest — the same structure as the ArchiMate, BPMN, C4, Backstage and LeanIX metamodels on meta.linked.archi."),
       gettingStarted(),
@@ -483,12 +505,15 @@
         h("h3", {}, "Identity"),
         h("div", { class: "grid3" },
           field("Title", textInput(() => m.title, setMeta("title")), "e.g. ArchiMate 4.0"),
-          field("Metamodel name", textInput(() => m.name, setMeta("name"), { class: "mono" }), `Manifest IRI: ${m.prefix}mm:${m.name}`),
+          field("Metamodel name", fixed ? shown(m.name) : textInput(() => m.name, setMeta("name"), { class: "mono" }), `Manifest IRI: ${m.prefix}mm:${m.name}`),
           field("Namespace prefix", textInput(() => m.prefix, (v) => { m.prefix = v.trim(); }, { class: "mono" }, { onCommit: () => render() }), "Short; also prefixes sh, tax, vp, not, mm"),
-          field("Base IRI", textInput(() => m.baseIri, (v) => { m.baseIri = v.trim(); }, { class: "mono" }, { onCommit: () => render() }), "Documents live at <base>onto#, <base>shapes#, …", "span2"),
-          field("File slug", textInput(() => m.slug, (v) => { m.slug = v.trim(); }, { class: "mono" }), `${m.slug}-onto.ttl, …`),
+          field("Base IRI", hosted ? shown(m.baseIri) : textInput(() => m.baseIri, (v) => { m.baseIri = v.trim(); }, { class: "mono" }, { onCommit: () => render() }),
+            fixed ? "The address of the set this revises: a revision keeps it." : hosted ? "Where the documents are answered: the sets' address, the file slug and the language version." : "Documents live at <base>onto#, <base>shapes#, …", "span2"),
+          field("File slug", textInput(() => m.slug, (v) => { m.slug = v.trim(); }, { class: "mono" }, follow),
+            hosted && !fixed ? `${m.slug}-onto.ttl, …; also the extension's name in its address: lower-case letters, digits and hyphens` : `${m.slug}-onto.ttl, …`),
           field("Document version", textInput(() => m.version, setMeta("version")), "owl:versionInfo / versionIRI of each document"),
-          field("Language version", textInput(() => m.languageVersion, setMeta("languageVersion")), "owl:versionInfo on the arch:Metamodel — what models conform to"),
+          field("Language version", fixed ? shown(m.languageVersion) : textInput(() => m.languageVersion, setMeta("languageVersion"), undefined, follow),
+            hosted ? "owl:versionInfo on the arch:Metamodel, and the last part of the address" : "owl:versionInfo on the arch:Metamodel — what models conform to"),
           field("Status", select(["draft", "stable", "testing", "deprecated"].map((s) => ({ value: s, label: s })), () => m.status, setMeta("status"))),
           field("Creator", textInput(() => m.creator, setMeta("creator"))),
           field("Publisher", textInput(() => m.publisher, setMeta("publisher"))),
@@ -520,6 +545,8 @@
   /** Whether the studio shows a language the project imports (SReq 12.1, 12.6), and how to load or forget its documents. */
   function baseStatus(imp) {
     const b = bases.find((x) => x.namespace === imp.namespace && x.prefix === imp.prefix);
+    // In a host's page the base is the one the host gave, and nothing is loaded or forgotten here (SD-23).
+    if (HOST) return h("span", { class: "muted" }, b ? `${b.title}, given when the studio was opened` : "Not given when the studio was opened");
     const loadLabel = imp.base ? `Load ${imp.base.version} documents…` : "Load its documents…";
     if (b && b.bundled) return h("span", { class: "muted" }, `${b.title}, from the studio's copy`);
     if (b) {
@@ -564,7 +591,8 @@
 
   function viewImports() {
     const m = project.meta;
-    const known = core.KNOWN_LANGUAGES.filter((l) => !m.imports.some((i) => i.prefix === l.prefix));
+    // In a host's page, the language extended is the host's: the studio's own are not offered (SD-23).
+    const known = HOST ? [] : core.KNOWN_LANGUAGES.filter((l) => !m.imports.some((i) => i.prefix === l.prefix));
     return h("div", { class: "card" },
       h("h3", {}, "Extending other languages"),
       h("p", { class: "muted small" }, "Import a published language to specialize its element types (e.g. a Microservice that is an am4:ApplicationComponent). The studio shows the types of a language you extend, read only, in its trees, with yours under the ones they specialize: ArchiMate 4.0 is built in, and another is shown once its documents are loaded. Declare any other external types you refer to, so they can be parents, rule endpoints and viewpoint members."),
@@ -2863,12 +2891,14 @@
     try { files = generator.generate(project); } catch (e) {
       return h("div", {}, pageHead("Generated files", null), h("div", { class: "issue error" }, h("span", { class: "lvl" }, "error"), String(e.message || e)));
     }
+    // In a host's page: the Turtle the host takes, and nothing to download (SD-23).
+    if (HOST) files = files.filter((f) => /\.ttl$/.test(f.name));
     if (!files.some((f) => f.name === ui.outFile)) ui.outFile = files[0].name;
     const cur = files.find((f) => f.name === ui.outFile);
     const errors = issues.filter((i) => i.level === "error");
     return h("div", {},
-      pageHead("Generated files", "The complete semantic asset set, regenerated from the project on every change.",
-        h("button", { class: "btn primary", onclick: exportZip }, "Export .zip")),
+      pageHead("Generated files", HOST ? "The documents the page that opened the studio takes, generated from the project on every change." : "The complete semantic asset set, regenerated from the project on every change.",
+        HOST ? null : h("button", { class: "btn primary", onclick: exportZip }, "Export .zip")),
       errors.length ? h("div", { class: "issue error", style: { cursor: "pointer" }, onclick: () => go("issues") }, h("span", { class: "lvl" }, "check"), `${errors.length} error(s) — the files may be incomplete or invalid. Open Checks.`) : null,
       h("div", { class: "files" },
         h("div", { class: "list" }, h("div", { class: "list-body" }, files.map((f) => h("button", { class: "li" + (f.name === ui.outFile ? " sel" : ""), onclick: () => { ui.outFile = f.name; render(); } },
@@ -2876,7 +2906,7 @@
         h("div", {},
           h("div", { class: "row", style: { marginBottom: "8px" } }, h("strong", { class: "mono" }, cur.name), h("span", { class: "spacer" }),
             h("button", { class: "btn small", onclick: () => { navigator.clipboard.writeText(cur.content).then(() => toast("Copied."), () => toast("Copy failed: select the text instead.")); } }, "Copy"),
-            h("button", { class: "btn small", onclick: () => download(cur.name, cur.content, cur.name.endsWith(".ttl") ? "text/turtle" : "text/plain") }, "Download")),
+            HOST ? null : h("button", { class: "btn small", onclick: () => download(cur.name, cur.content, cur.name.endsWith(".ttl") ? "text/turtle" : "text/plain") }, "Download")),
           h("pre", { class: "code", html: highlight(cur.content, cur.name) }))));
   }
 
@@ -2913,6 +2943,266 @@
     rules: viewRules, taxonomy: viewTaxonomy, viewpoints: viewViewpoints, stakeholders: viewStakeholders,
     notation: viewNotation, output: viewOutput, issues: viewIssues,
   };
+
+  // ------------------------------------------------------------------ in a host's page (SReq 14, SD-23)
+
+  /** Whether the page is to be framed by a host: index.html?host. */
+  function hostMode() {
+    try { return new URLSearchParams(location.search).has("host"); } catch (e) { return false; }
+  }
+
+  const HOST_OPEN = "metamodel-studio:open";
+  const HOST_PROTOCOL = 1;
+  // The parts of a set's address, as the platform takes them: `<extension>/<language version>/`, and the version
+  // each document's version IRI ends in (SD-23).
+  const EXTENSION = /^[a-z0-9][a-z0-9-]{0,62}$/;
+  const LANGUAGE_VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+  const DOCUMENT_VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+  /**
+   * What the host opened. `address`: where its sets are; `published`: the addresses of those it has; `revision`: the
+   * set's latest revision when one is edited, with its bytes and terms; `opened`: the project as it was opened, to
+   * tell whether it changed; `sent`: the state the host was last told.
+   */
+  const host = { port: null, state: "waiting", address: "", published: [], revision: null, opened: "", refusal: null, sent: "" };
+
+  /** A new extension's base IRI follows its slug and language version: `<address><extension>/<language version>/`. */
+  function hostAddress() {
+    if (host.state === "open" && !host.revision) project.meta.baseIri = `${host.address}${project.meta.slug}/${project.meta.languageVersion}/`;
+  }
+
+  function hostSend(message) {
+    try { host.port.postMessage(message); } catch (e) { /* the host has gone: there is no one to tell */ }
+  }
+
+  /** Turtle documents from an open message: a text each, with a file name and the IRI it was read from when given. */
+  function hostDocuments(list) {
+    return (Array.isArray(list) ? list : []).filter((d) => d && typeof d.text === "string")
+      .map((d) => ({ name: typeof d.name === "string" ? d.name : "document", text: d.text, baseIRI: typeof d.baseIRI === "string" ? d.baseIRI : undefined }));
+  }
+
+  /**
+   * The one message the page takes from its window: from the window that frames it, on the page's own origin, with
+   * the port everything else goes over. Any other message is ignored, and so is one sent after it.
+   */
+  function onHostMessage(event) {
+    if (host.port || window.parent === window || event.source !== window.parent) return;
+    if (location.origin === "null" || event.origin !== location.origin) return;
+    const data = event.data;
+    if (!data || data.type !== HOST_OPEN || !event.ports || event.ports.length !== 1) return;
+    window.removeEventListener("message", onHostMessage);
+    host.port = event.ports[0];
+    host.port.onmessage = (e) => onHostRequest(e.data);
+    let problem;
+    try { problem = openHosted(data); } catch (err) { problem = { kind: "documents", message: String((err && err.message) || err) }; }
+    if (problem) {
+      host.state = "refused";
+      host.refusal = problem;
+      hostSend({ type: "refused", problem });
+      render();
+      return;
+    }
+    host.state = "open";
+    history.undo = []; history.redo = [];
+    changed(true);
+    host.opened = JSON.stringify(project);
+    const status = hostStatus();
+    host.sent = JSON.stringify([status.changed, status.problems]);
+    renderHostBar(status);
+    hostSend({ type: "ready", baseIri: project.meta.baseIri, revision: host.revision ? host.revision.number : null, version: project.meta.version, changed: status.changed, problems: status.problems });
+  }
+
+  /** Opens what the host gave: the problem that stops it, or null. */
+  function openHosted(data) {
+    const refuse = (kind, message, extra) => Object.assign({ kind, message }, extra || {});
+    if (data.protocol !== HOST_PROTOCOL) return refuse("protocol", `This studio speaks protocol ${HOST_PROTOCOL} with the page that opens it, not ${data.protocol}.`);
+    const address = typeof data.address === "string" ? data.address : "";
+    if (!/^https?:\/\/[^/?#\s]+\/[^?#\s]*\/$/.test(address)) return refuse("address", `The address the sets are under is an http or https IRI that ends in a slash, not "${address}".`);
+    host.address = address;
+    host.published = (Array.isArray(data.published) ? data.published : []).filter((x) => typeof x === "string");
+    if (data.theme === "dark" || data.theme === "light") document.documentElement.dataset.theme = data.theme;
+
+    // The base, shown and pinned as a base loaded from its documents is (SReq 12.6, 12.7), for this page only.
+    const baseDocs = hostDocuments(data.base);
+    if (!baseDocs.length) return refuse("base", "No documents of the language the extension extends were given.");
+    const b = importer.importTurtle(baseDocs);
+    if (!b.identity) return refuse("base", "The base needs its metamodel manifest, with its language version, and the ontology the manifest names, with its version IRI.");
+    const namespace = core.conceptNamespace(b.project);
+    loadedBases = { [namespace]: { project: compactBase(b.project), identity: b.identity, loaded: "" } };
+    const pin = { prefix: b.project.meta.prefix, namespace, base: Object.assign({}, b.identity) };
+
+    const revisionDocs = hostDocuments(data.revision && data.revision.documents);
+    if (!revisionDocs.length) {
+      // A new extension: blank, pinned to the base, at <address><extension>/<language version>/.
+      const p = startFrom("blank");
+      Object.assign(p.meta, { title: "New extension", name: "Extension", prefix: pin.prefix === "ext" ? "extn" : "ext", slug: "extension", version: "1.0.0", languageVersion: "1.0", imports: [pin] });
+      project = core.normalize(p);
+      return null;
+    }
+    const number = Number.isInteger(data.revision.number) ? data.revision.number : null;
+    const which = number ? `Revision ${number}` : "The revision";
+    // Only what the project holds whole: what import drops, a revision edited here would lose unseen.
+    const lossy = (rt, what) => refuse("lossy", `${what} cannot be edited here without changing it: importing it and generating it again drops ${rt.missing.count} statement${rt.missing.count === 1 ? "" : "s"} and adds ${rt.extra.count}.`, { missing: rt.missing, extra: rt.extra });
+    const stored = importer.roundTrip(revisionDocs);
+    if (!stored.same) return lossy(stored, which);
+    const p = stored.project;
+    const rest = p.meta.baseIri.startsWith(address) ? p.meta.baseIri.slice(address.length).split("/") : [];
+    if (rest.length !== 3 || rest[2] !== "" || !EXTENSION.test(rest[0]) || !LANGUAGE_VERSION.test(rest[1])) {
+      return refuse("address", `${which}'s documents are not under ${address}<extension>/<language version>/.`);
+    }
+    const draftDocs = hostDocuments(data.draft);
+    // The platform takes a document's bytes under its version IRI. Import orders a project's parts by IRI, so a set
+    // the studio wrote in the order its author made them is generated again in another order, unchanged but for that.
+    const texts = revisionDocs.map((d) => d.text).sort();
+    const again = stored.files.map((f) => f.content).sort();
+    host.revision = {
+      number, baseIri: p.meta.baseIri, name: p.meta.name, languageVersion: p.meta.languageVersion, version: p.meta.version,
+      texts, terms: importer.setTerms(revisionDocs, p.meta.baseIri),
+      reordered: !draftDocs.length && !(again.length === texts.length && again.every((t, i) => t === texts[i])),
+    };
+    let start = p;
+    if (draftDocs.length) {
+      const draft = importer.roundTrip(draftDocs);
+      if (!draft.same) return lossy(draft, "The draft");
+      if (draft.project.meta.baseIri !== p.meta.baseIri) return refuse("address", `The draft is not at the revision's address, ${p.meta.baseIri}.`);
+      start = draft.project;
+    }
+    project = core.normalize(start);
+    return null;
+  }
+
+  /** The next version after `v`: its last number, one up. */
+  function nextVersion(v) {
+    const m = /^(.*?)(\d+)(\D*)$/.exec(v || "");
+    return m ? `${m[1]}${Number(m[2]) + 1}${m[3]}` : `${v || "1.0"}.1`;
+  }
+
+  /** What stops the host taking `files`, the project's Turtle: as the platform would refuse them, and errors in Checks. */
+  function hostProblems(files) {
+    const m = project.meta;
+    const out = [];
+    const problem = (kind, message, extra) => out.push(Object.assign({ kind, message }, extra || {}));
+    const rev = host.revision;
+    if (!rev) {
+      if (!EXTENSION.test(m.slug)) problem("extension", `The file slug is the extension's name in its address, ${host.address}<extension>/: 1 to 63 lower-case letters, digits and hyphens, the first a letter or a digit.`);
+      else if (host.published.includes(m.baseIri)) problem("taken", `There is a set at ${m.baseIri} already: edit its next revision there, or give this extension another name or language version.`);
+      if (!LANGUAGE_VERSION.test(m.languageVersion)) problem("language-version", "The language version is the last part of the address: up to 32 letters, digits, dots, underscores and hyphens, the first a letter or a digit.");
+    } else {
+      const which = rev.number ? `revision ${rev.number}` : "the revision opened";
+      if (m.baseIri !== rev.baseIri) problem("address", `A revision keeps its set's address, ${rev.baseIri}.`);
+      if (m.name !== rev.name) problem("metamodel", `A revision keeps its metamodel, ${rev.name}: another name is another language version.`);
+      if (m.languageVersion !== rev.languageVersion) problem("language-version", `A revision keeps its language version, ${rev.languageVersion}.`);
+      const texts = files.map((f) => f.content).sort();
+      if (texts.length === rev.texts.length && texts.every((t, i) => t === rev.texts[i])) problem("unchanged", `Nothing has changed since ${which}.`);
+      else if (m.version === rev.version) {
+        problem("version", rev.reordered && JSON.stringify(project) === host.opened
+          ? `The studio writes these documents in another order than ${which} has them, so they need a version other than ${rev.version}.`
+          : `The documents changed, so they need a version other than ${rev.version}, which ${which} published.`, { version: rev.version, next: nextVersion(rev.version) });
+      }
+      const now = importer.setTerms(files.map((f) => ({ name: f.name, text: f.content })), rev.baseIri);
+      const lost = Object.entries(rev.terms).filter(([iri, kinds]) => !now[iri] || kinds.some((k) => !now[iri].includes(k)))
+        .map(([iri, kinds]) => ({ iri, kinds: now[iri] ? kinds.filter((k) => !now[iri].includes(k)) : kinds }));
+      if (lost.length) {
+        const first = `the ${lost[0].kinds.join(" and ")} ${lost[0].iri.slice(rev.baseIri.length)}`;
+        problem("terms", `A revision keeps every type, field, viewpoint and concept of ${which}: this one no longer defines ${first}${lost.length > 1 ? ` and ${lost.length - 1} more` : ""}. Removing or renaming one is another language version.`, { terms: lost });
+      }
+    }
+    if (!DOCUMENT_VERSION.test(m.version)) problem("version", "The document version ends each document's version IRI: up to 64 letters, digits, dots, underscores and hyphens, the first a letter or a digit.");
+    const errors = issues.filter((i) => i.level === "error").length;
+    if (errors) problem("checks", `${errors} error${errors === 1 ? "" : "s"} in Checks.`, { count: errors });
+    return out;
+  }
+
+  /** Whether the project changed since it was opened, what stops the host taking its Turtle, and that Turtle. */
+  function hostStatus() {
+    let files = [];
+    let problems;
+    try {
+      files = generator.generate(project).filter((f) => /\.ttl$/.test(f.name));
+      problems = hostProblems(files);
+    } catch (err) {
+      problems = [{ kind: "generate", message: `The documents cannot be generated: ${(err && err.message) || err}` }];
+    }
+    return { changed: JSON.stringify(project) !== host.opened, problems, files };
+  }
+
+  /** After a change, once typing pauses: the bar, and the host told when its state changed. */
+  function hostChanged() {
+    saveTimer = null;
+    if (host.state !== "open") return;
+    const status = hostStatus();
+    renderHostBar(status);
+    const said = JSON.stringify([status.changed, status.problems]);
+    if (said === host.sent) return;
+    host.sent = said;
+    hostSend({ type: "state", changed: status.changed, problems: status.problems });
+  }
+
+  /** The host asks for the files: they are worked out now, with what was just typed, and sent unless something stops them. */
+  function onHostRequest(data) {
+    if (!data || data.type !== "collect") return;
+    if (host.state !== "open") {
+      hostSend({ type: "blocked", changed: false, problems: [host.refusal || { kind: "waiting", message: "Nothing is open yet." }] });
+      return;
+    }
+    clearTimeout(saveTimer); saveTimer = null;
+    const status = hostStatus();
+    renderHostBar(status);
+    host.sent = JSON.stringify([status.changed, status.problems]);
+    if (status.problems.length) {
+      hostSend({ type: "blocked", changed: status.changed, problems: status.problems });
+      return;
+    }
+    hostSend({ type: "files", changed: status.changed, files: status.files.map((f) => ({ name: f.name, text: f.content })) });
+  }
+
+  /** Under the top bar: what is being made, and what stops the host taking it, each with its fix where there is one. */
+  function renderHostBar(status) {
+    const bar = $("hostBar");
+    if (!bar) return;
+    bar.textContent = "";
+    bar.hidden = host.state !== "open";
+    if (bar.hidden) return;
+    const rev = host.revision;
+    bar.appendChild(h("div", { class: "host-what" },
+      rev ? [`Next revision of `, h("code", {}, rev.baseIri), rev.number ? `, after revision ${rev.number}, version ${rev.version}` : `, after version ${rev.version}`]
+        : [`New extension at `, h("code", {}, project.meta.baseIri)]));
+    if (!status.problems.length) {
+      bar.appendChild(h("div", { class: "host-ok" }, "Ready: the page that opened the studio can take these files."));
+      return;
+    }
+    bar.appendChild(h("ul", { class: "host-problems" }, status.problems.map((p) => h("li", {}, p.message,
+      p.kind === "version" && p.next ? h("button", { class: "btn small", type: "button", onclick: () => mutate(() => { project.meta.version = p.next; }) }, `Use version ${p.next}`) : null,
+      p.kind === "checks" ? h("button", { class: "btn small", type: "button", onclick: () => go("issues") }, "Open Checks") : null,
+      p.kind === "extension" || p.kind === "language-version" || p.kind === "taken" ? h("button", { class: "btn small", type: "button", onclick: () => go("overview") }, "Open Overview") : null))));
+  }
+
+  /** Before the host opens anything, or when what it gave cannot be opened. */
+  function renderHostWaiting() {
+    $("sidebar").textContent = "";
+    $("projectTitle").textContent = "";
+    document.title = "Metamodel Studio";
+    const main = $("main");
+    main.textContent = "";
+    if (window.parent === window) {
+      const own = location.pathname;
+      main.appendChild(h("div", { class: "card host-wait" },
+        h("h2", {}, "The studio for a page that frames it"),
+        h("p", {}, "With ?host in its address, the studio waits for the page around it to open a metamodel set. ", h("a", { href: own }, "Open the studio on its own"), " instead.")));
+      return;
+    }
+    if (host.state !== "refused") {
+      main.appendChild(h("div", { class: "card host-wait", role: "status" }, h("p", {}, "Waiting for the page that opened the studio…")));
+      return;
+    }
+    const p = host.refusal;
+    const lines = (title, d) => d && d.count ? [h("h3", {}, `${title}: ${d.count}`), h("pre", { class: "code" }, d.examples.join("\n") + (d.count > d.examples.length ? "\n…" : ""))] : null;
+    main.appendChild(h("div", { class: "card host-wait", role: "alert" },
+      h("h2", {}, "The studio cannot open this"),
+      h("p", {}, p.message),
+      lines("Statements it would drop", p.missing),
+      lines("Statements it would add", p.extra)));
+  }
 
   // ------------------------------------------------------------------ top-bar actions
 
@@ -3079,12 +3369,20 @@
 
   // ------------------------------------------------------------------ boot
 
-  try { const t = localStorage.getItem(THEME_KEY); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
+  if (!HOST) try { const t = localStorage.getItem(THEME_KEY); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
   buildNewMenu();
   wire();
+  if (HOST) {
+    // Nothing is opened, kept or downloaded here: the host gives the project and takes the Turtle, and its theme is
+    // the page's (SD-23).
+    for (const id of ["btnOpen", "btnImport", "btnSave", "btnExport", "btnTheme"]) $(id).hidden = true;
+    $("btnNew").parentElement.hidden = true;
+    document.querySelector(".topbar").after(h("div", { id: "hostBar", class: "host-bar", role: "status", hidden: true }));
+    window.addEventListener("message", onHostMessage);
+  }
   refreshBases();
   issues = linter.lint(project, { bases });
   render();
-  openLinked();
+  if (!HOST) openLinked();
   window.__studio = { get project() { return project; }, go, render };
 })();

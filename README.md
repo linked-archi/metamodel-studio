@@ -228,15 +228,57 @@ python3 bin/la-kg profile derive cloudplatform --metamodel out/cloudplatform-met
 python3 bin/la-kg validate run --data model.trig --shapes out/cloudplatform-shapes.ttl
 ```
 
+## In a host's page
+
+A web application can frame the studio so that its users make an extension of a language it serves, or the next
+revision of one, and take the Turtle the studio generates. The Linked.Archi workspace is to use it in
+*Administration → Metamodel sets*.
+
+1. Serve the studio's files, the npm package's or the zip's, on the application's own origin, and frame
+   `index.html?host`.
+2. When the frame has loaded, post it one `metamodel-studio:open` message, to its origin, with one port of a
+   `MessageChannel`. Everything after it goes over the port.
+3. Post `{type: 'collect'}` on the port for the files: the studio answers `files`, the generated Turtle documents,
+   or `blocked`, with what stops them.
+
+```ts
+import type { StudioHostOpen, StudioHostReply } from '@linked.archi/metamodel-studio/host';
+
+const channel = new MessageChannel();
+channel.port1.onmessage = (event: MessageEvent<StudioHostReply>) => {
+  // ready or refused, then state after each change, then files or blocked when asked
+};
+const open: StudioHostOpen = {
+  type: 'metamodel-studio:open',
+  protocol: 1,
+  address: 'https://example.org/meta/team/main/',
+  base: [], // the base's manifest, ontology and taxonomy, as {name, text}
+};
+frame.contentWindow!.postMessage(open, location.origin, [channel.port2]);
+```
+
+Without `revision`, the studio opens a new extension, pinned to the base, at
+`<address><extension>/<language version>/`. With one, it opens the revision's documents when importing them and
+generating them again states exactly what they do, and otherwise says how many statements that would drop and add.
+After each change it sends `state`: whether the project changed, and what stops the files, each with a `kind` the
+application can put in its own words, such as a revision's documents unchanged, changed under the version it
+published (with the next version to use), or no longer defining a type it had. `host.d.ts` in the package has every
+message.
+
+In a host's page the studio keeps nothing in the browser, loads nothing over the network and has no file menu. It
+needs no inline script or style; its checks run it under
+`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`.
+
 ## Installing
 
 Each [release](https://github.com/linked-archi/metamodel-studio/releases) carries two files, and the
 demo's [packages page](https://linked-archi.github.io/metamodel-studio/packages/) has the latest
 release's:
 
-- **The npm package**, `linked-archi-metamodel-studio-<version>.tgz`: the `la-studio` command, the
-  engine for Node, and the page, which `la-studio serve` serves on your computer. It needs Node 18 or
-  newer and has no dependencies.
+- **The npm package**, `linked.archi-metamodel-studio-<version>.tgz` (`linked-archi-metamodel-studio-<version>.tgz`
+  up to 0.2.0): the `la-studio` command, the engine for Node, the page, which `la-studio serve` serves on your
+  computer, and the messages for a page that frames it (*In a host's page*). It needs Node 18 or newer and has no
+  dependencies.
 - **The page as a zip**, `metamodel-studio-<version>.zip`: unzip it and open `index.html`, or put the
   folder on any static host.
 
@@ -261,7 +303,8 @@ for (const f of generator.generate(project)) fs.writeFileSync(f.name, f.content)
 console.log(lint.lint(project));
 ```
 
-Its calls may still change: the engine becomes a package of its own.
+From 0.3.0, the package is `@linked.archi/metamodel-studio`:
+`require("@linked.archi/metamodel-studio")`. Its calls may still change: the engine becomes a package of its own.
 
 ## Layout
 
@@ -269,6 +312,7 @@ Its calls may still change: the engine becomes a package of its own.
 |---|---|
 | `index.html`, `styles.css`, `favicon.svg`, `js/app.js` | The user interface |
 | `index.js` | The engine for Node: what the page has as `window.LAStudio`, without the user interface |
+| `host.d.ts` | The messages between the page and a page that frames it (*In a host's page*) |
 | `js/tree.js` | Its trees, ordered lists, menus and drag and drop |
 | `js/core.js` | Project model: defaults, namespaces, scoped ids, rename and delete, the notation vocabulary, and the moves, orders and relations the trees use |
 | `js/generator.js` | Project → Turtle documents |
@@ -339,6 +383,21 @@ npm publish ./dist/npm/linked.archi-metamodel-engine-0.1.0.tgz --ignore-scripts 
 
 Download that exact version from npm, compare the archive digest and repeat the kernel checks
 on a clean registry install. The engine is the eighth package in the Phase C release order.
+
+### Publish the studio's package
+
+From 0.3.0, the npm package a release attaches is the one for npm: it has no
+`private`, and its `publishConfig` names the public registry, with public access. After the release,
+publish that file by hand, with an account that can publish in `@linked.archi`:
+
+```sh
+curl -fLO https://github.com/linked-archi/metamodel-studio/releases/download/v<version>/linked.archi-metamodel-studio-<version>.tgz
+npm publish ./linked.archi-metamodel-studio-<version>.tgz --ignore-scripts --access public \
+  --registry=https://registry.npmjs.org/
+```
+
+Then install `@linked.archi/metamodel-studio@<version>` in a clean project and compare npm's copy
+with the release's file.
 
 ## Releases and the demo
 

@@ -4,6 +4,7 @@
 
 ```mermaid
 flowchart LR
+    Host["a host's page (host.d.ts)"] -. "one message port" .-> UI
     UI["app.js: the page"] --> Core
     CLI["scripts/cli.js"] --> Core
     Node["index.js: the engine for Node"] --> Core
@@ -26,7 +27,7 @@ Linked.Archi documents back into a project. The kernel checks close the loop: th
 la-gram does and compare what the kernel reads with the project.
 
 Each release carries the page, the command line and the engine as packages, and the demo runs on GitHub Pages
-(SD-19).
+(SD-19). A host's page can frame the page, open an extension in it and take the Turtle it generates (SD-23).
 
 ## Key design decisions
 
@@ -167,10 +168,11 @@ Each release carries the page, the command line and the engine as packages, and 
     `v<major>.<minor>.<patch>`: it attaches both packages to a GitHub release, then calls `demo.yml`, which also
     runs by hand. A release made with the workflow's token starts no other workflow, so the demo is called, not
     triggered.
-  - **Two packages.** The npm package `linked-archi-metamodel-studio` has the `la-studio` command, the engine for
-    Node, and the page, which `la-studio serve` serves on the computer it runs on. `index.js` gives the page's
-    `window.LAStudio` without its user interface. The page's zip opens from disk or on any static host. Both keep
-    the names `package.json` already had. A2 tracks the engine's separate package on npm (SD-11).
+  - **Two packages.** The npm package, `@linked.archi/metamodel-studio` (SD-24; `linked-archi-metamodel-studio` up
+    to 0.2.0), has the `la-studio` command, the engine for Node, the page, which `la-studio serve` serves on the
+    computer it runs on, and a host's contract, `host.d.ts` (SD-23). `index.js` gives the page's `window.LAStudio`
+    without its user interface. The page's zip, `metamodel-studio-<version>.zip`, opens from disk or on any static
+    host. A2 tracks the engine's separate package on npm (SD-11).
   - **Installed from an address.** npm installs a tarball from its URL with no registry and no token, which is
     what GitHub Packages could not offer (SD-11). A release's files keep their address; the demo carries the
     latest release's.
@@ -182,8 +184,9 @@ Each release carries the page, the command line and the engine as packages, and 
     builds equal the files attached to the release.
   - **A link opens a starting point,** `?template=<key>`, so the demo can link to each example, and the Overview
     says where to start until the viewer hides it. A link never replaces a changed project without asking.
-  - **`private` stays.** It keeps `npm publish` from putting the package on the public registry before a registry
-    and a name are chosen. Installing from a tarball ignores it.
+  - **`private` stays in `package.json`.** It keeps `npm publish` in a working copy from putting the repository, with
+    its scripts and development dependencies, on a registry. The package a build packs leaves it out (SD-24), and
+    installing from a tarball ignores it.
 
 - **SD-20 Project format `/4`.** An import may have a `base`, its pin (SD-21); a project may have `forms`, with
   `groups` and `nodes` (SD-22); element types and categories may have `labels`, by language. `core.normalize`
@@ -217,12 +220,60 @@ Each release carries the page, the command line and the engine as packages, and 
     the others, written beside it as language-tagged `skos:prefLabel`.
   - **Editing forms.** The Forms page edits the same project records. Renaming or removing a group or
     nested form updates the fields that reference it.
+- **SD-23 A host frames the page and talks to it over one message port (SReq 14).** Decision confirmed on
+  2026-12-15, for the workspace's Administration → Metamodel sets: it frames the studio to make an extension of a
+  language it serves, or the next revision of one, and publishes the Turtle the studio hands back (platform decision
+  PD-21). The contract is `host.d.ts`. Its names, `?host`, `metamodel-studio:open`, the messages and the problem
+  kinds, were confirmed on 2026-12-15.
+  - **Why the page, framed.** The host gets every page, check and preview the studio has, and they stay one program:
+    nothing is built twice or kept in step. The engine package (SD-11) stays for what runs without a page.
+  - **One message, then a port.** `index.html?host` waits for `metamodel-studio:open`, protocol 1, from the window
+    that frames it, on the page's own origin, with one `MessagePort`. It ignores any other message, and stops
+    listening once it has taken one. The rest goes over the port: `ready` or `refused`; `state` after each change;
+    `files` or `blocked` when the host sends `collect`. The host serves the studio's files on its own origin, so the
+    page keeps a strict content security policy, and `frame-ancestors 'self'` lets only the host's pages frame it.
+  - **Nothing kept, nothing fetched.** In a host's page the studio reads and writes no browser storage, loads no
+    starting point or base of its own, and offers no file to open, save or download. The host's documents are the
+    only input and the port the only output (SReq 14.4).
+  - **The platform's rules, said while editing.** A new extension is at `<address><extension>/<language version>/`.
+    The extension, the language version and a document's version follow the platform's patterns
+    (`docs/hosted-foundation.md` in the platform). A revision keeps its address, metamodel and language version. It
+    keeps every term its documents define, as the same kind (`importer.setTerms`, as the platform's `SetTerms`), and
+    changed documents take a new version. Each rule broken is a problem of its own kind, which the host words itself,
+    and a version problem carries the version to use. The platform checks the files again when it takes them; the
+    studio knows only the revision the host gave it.
+  - **A revision opens only when nothing is lost.** `importer.roundTrip` imports a revision's documents, generates
+    them again and compares the two with `importer.compareDocuments`: every statement, blank nodes named by what they
+    say, lists in their order. A set the project model cannot hold whole is refused, with the statements it would drop
+    and add, so a revision edited here never loses what its author wrote unseen. The published ArchiMate 4.0 is such
+    a set today (`tasks.md`, *Known limitations*). A draft the studio handed back opens in the revision's place on
+    the same terms.
+  - **The first revision of a set the studio wrote changes its order.** Import lists types, relationships,
+    attributes and viewpoints by IRI, so the first round trip of a set written in its author's order gives the same
+    statements in another order. When that is the only change, the studio says so, and the documents take a new
+    version like any other change. After one pass the bytes stay the same.
+  - **Two importer fixes the round trip needed.** At a platform address the base IRI ends in the language version,
+    so the file slug is read from the ontology's file name, `<slug>-onto.ttl`. And the documents a set ships are read
+    from its own manifest, so a set without a taxonomy, rules, viewpoints or a notation imports without them.
+- **SD-24 The package is `@linked.archi/metamodel-studio`, for public npm (SReq 10.5, 14.7).** Decision confirmed on
+  2026-12-15, with the host mode: a host's TypeScript takes `host.d.ts` from the package it installs, in the scope of
+  the kernel and the engine, `@linked.archi/metamodel-engine`.
+  - **The files keep their addresses.** npm packs the package as `linked.archi-metamodel-studio-<version>.tgz`.
+    Releases up to 0.2.0 attached `linked-archi-metamodel-studio-<version>.tgz`, at addresses that stay as they are.
+    `npm run build` clears both names from `dist/`.
+  - **Published by hand.** The package a release attaches has no `private` and has a `publishConfig` for the public
+    registry with public access, so the tarball installed from a release's address is the one put on npm. As for the
+    engine (SD-11), a person publishes it; no workflow holds an npm token.
+  - **0.3.0 is the first release under the new name.** Decision confirmed on 2026-12-15: it adds the host mode
+    and renames the package.
 
 ## Open questions
 
 | Question | Where it is decided |
 |---|---|
 | Published engine archive qualification | A2 and SD-11. Confirm publisher access and approve the public npm archive. |
+| Publishing `@linked.archi/metamodel-studio` 0.3.0 on npm | SD-24: by hand, after the release, with an account that can publish in `@linked.archi` |
+| Editing revisions of sets the project model cannot hold whole, such as the published ArchiMate 4.0 | *Known limitations*; until then the studio refuses them (SD-23) |
 | Previewing an imported own shape from its path templates (now: its fallback) | A2 |
 | What import drops from published sets: icons, alternative styles, rendering modes, presentation contexts, element and principle shapes, relationship tables, a relationship's super-property in core, forms at other IRIs | A2–A4, as the workspace needs them |
 | Classifying the project's types in a base's categories, so that la-gram's palette puts them in the base's sections | A3, with the pinned base |

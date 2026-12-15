@@ -16,6 +16,8 @@ The studio is the writing side of the ecosystem. la-gram and the Linked.Archi wo
 when the kernel reads from it what its author designed. The plan is for this engine to become the authoring engine
 behind the workspace's Administration screens: `specs/studio/plan.md`, and platform decision PD-16 in
 `linked-archi-platform/docs/decisions.md` (accepted on 2026-11-24; history in `tasks/metamodel-authoring-decision/`).
+The workspace frames the studio's own page in Administration → Metamodel sets (platform decision PD-21 of
+2026-12-15, `specs/studio/design.md` SD-23).
 
 ## Principles
 
@@ -33,8 +35,8 @@ behind the workspace's Administration screens: `specs/studio/plan.md`, and platf
    only.
 5. **The engine has no DOM.** `core.js`, `generator.js`, `importer.js`, `lint.js` and `zip.js` run unchanged in
    Node. Only the page's own scripts touch the page: `app.js`, and `tree.js` for its trees, ordered lists, menus
-   and drag and drop. What a move does to the project is the engine's (`core.js`), so the workspace's
-   Administration screens get the same moves through the engine package.
+   and drag and drop. What a move does to the project is the engine's (`core.js`), so the command line and the
+   engine package make the same moves as the page.
 6. **Every drag has a menu and a key.** Whatever can be done by dragging can be done from a row's menu and from
    the keyboard (WCAG 2.2, 2.1.1 and 2.5.7).
 
@@ -68,6 +70,7 @@ behind the workspace's Administration screens: `specs/studio/plan.md`, and platf
 ```
 index.html, styles.css    the page, with favicon.svg
 index.js                  the engine for Node: what the page has as window.LAStudio, without its user interface
+host.d.ts                 the messages between the page and a page that frames it (SD-23)
 packages/engine/          the typed entry for the shared engine package (A2)
 js/app.js                 the user interface
 js/tree.js                its trees, ordered lists, menus and drag and drop

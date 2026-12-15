@@ -7,15 +7,15 @@
  *
  * Needs N3.js (vendor/n3.min.js, the browser bundle of N3.js 2.13.12): window.N3 in the browser. Under Node the
  * same file is evaluated inside a function and N3 taken from it, so there is no global and nothing to install
- * (SD-8).
+ * (SD-8). The generator is for roundTrip(), which generates what it imported (SD-23).
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("./core.js"), require("#studio-n3"));
+    module.exports = factory(require("./core.js"), require("#studio-n3"), require("./generator.js"));
   } else {
-    root.LAStudio = Object.assign(root.LAStudio || {}, { importer: factory(root.LAStudio.core, root.N3) });
+    root.LAStudio = Object.assign(root.LAStudio || {}, { importer: factory(root.LAStudio.core, root.N3, root.LAStudio.generator) });
   }
-})(typeof self !== "undefined" ? self : this, function (core, N3) {
+})(typeof self !== "undefined" ? self : this, function (core, N3, generator) {
   "use strict";
 
   const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -83,19 +83,29 @@
     }
   }
 
+  /** One Turtle document's statements; `prefixes` collects the prefixes it declares. A document that does not parse throws, naming it. */
+  function parseDocument(doc, prefixes) {
+    const parser = new N3.Parser({ format: "text/turtle", baseIRI: doc.baseIRI });
+    try {
+      return parser.parse(doc.text, null, (prefix, iri) => {
+        if (prefixes && prefix && !(prefix in prefixes)) prefixes[prefix] = iri.value || String(iri);
+      });
+    } catch (err) {
+      throw new Error(`${doc.name || "document"}: ${err.message}`);
+    }
+  }
+
   function parseAll(documents) {
     const g = new Graph();
+    // The file each ontology header is in: its name gives the slug back (SD-23).
+    g.ontologyFiles = new Map();
     for (const doc of documents) {
-      const parser = new N3.Parser({ format: "text/turtle", baseIRI: doc.baseIRI });
-      let quads;
-      try {
-        quads = parser.parse(doc.text, null, (prefix, iri) => {
-          if (prefix && !(prefix in g.prefixes)) g.prefixes[prefix] = iri.value || String(iri);
-        });
-      } catch (err) {
-        throw new Error(`${doc.name || "document"}: ${err.message}`);
+      for (const q of parseDocument(doc, g.prefixes)) {
+        g.add(q);
+        if (q.predicate.value === RDF + "type" && q.object.value === OWL + "Ontology" && q.subject.termType === "NamedNode" && doc.name) {
+          g.ontologyFiles.set(q.subject.value, doc.name);
+        }
       }
-      for (const q of quads) g.add(q);
     }
     return g;
   }
@@ -112,6 +122,184 @@
     const concepts = definition.base ? [definition.base.ontologyVersionIri] : graph.iris(manifest, ARCH + "modelConcepts");
     const taxonomy = graph.iris(manifest, ARCH + "conceptClassification");
     return [...new Set(concepts.concat(taxonomy).filter((iri) => /^https?:\/\//.test(iri)).map((iri) => iri.split("#", 1)[0]))];
+  }
+
+  // ---------------------------------------------------------------- comparing documents (SD-23)
+
+  /** cyrb53 with two seeds: a 106-bit digest of a string, the same in the browser and in Node, with nothing to await. */
+  function digest(text) {
+    const run = (seed) => {
+      let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+    };
+    return `${run(1)}.${run(2)}`;
+  }
+
+  /** A term as N-Triples writes it; a blank node by `label`, a triple term with its parts (RDF 1.2). */
+  function termText(t, label) {
+    if (t.termType === "NamedNode") return `<${t.value}>`;
+    if (t.termType === "BlankNode") return `_:${label(t.value)}`;
+    if (t.termType === "Literal") {
+      return JSON.stringify(t.value) + (t.language ? `@${t.language}${t.direction ? `--${t.direction}` : ""}` : `^^<${t.datatype.value}>`);
+    }
+    if (t.termType === "Quad") return `<<( ${termText(t.subject, label)} ${termText(t.predicate, label)} ${termText(t.object, label)} )>>`;
+    return `?${t.value}`;
+  }
+
+  /**
+   * A label for each blank node of one document from what it says: its predicates and objects, the blank nodes among
+   * them by their own labels, so an RDF list's members count in their order. Blank nodes that say the same get the
+   * same label, which compares documents without the names their blank nodes happened to get. That is exact for
+   * blank nodes that form trees, as Turtle's brackets and lists write them; a cycle of blank nodes, which only
+   * labelled blank nodes can make, is labelled from where it was entered. Iterative, so a long list needs no deep
+   * call stack.
+   */
+  function blankLabels(quads) {
+    const said = new Map();
+    for (const q of quads) {
+      if (q.subject.termType !== "BlankNode") continue;
+      if (!said.has(q.subject.value)) said.set(q.subject.value, []);
+      said.get(q.subject.value).push(q);
+    }
+    const blanksIn = (t, out) => {
+      if (t.termType === "BlankNode") out.push(t.value);
+      else if (t.termType === "Quad") { blanksIn(t.subject, out); blanksIn(t.object, out); }
+      return out;
+    };
+    const labels = new Map();
+    const entered = new Set();
+    for (const start of said.keys()) {
+      const stack = [start];
+      while (stack.length) {
+        const cur = stack[stack.length - 1];
+        if (labels.has(cur)) { stack.pop(); continue; }
+        if (!entered.has(cur)) {
+          entered.add(cur);
+          for (const q of said.get(cur)) for (const b of blanksIn(q.object, [])) if (said.has(b) && !labels.has(b) && !entered.has(b)) stack.push(b);
+          continue;
+        }
+        const lines = said.get(cur).map((q) => `${termText(q.predicate)} ${termText(q.object, (b) => labels.get(b) || (said.has(b) ? "cycle" : "empty"))}`);
+        labels.set(cur, digest(lines.sort().join("\n")));
+        stack.pop();
+      }
+    }
+    // A blank node that is only ever an object says nothing of its own.
+    return (b) => labels.get(b) || "empty";
+  }
+
+  /**
+   * The statements of some Turtle documents, each document's blank nodes labelled by what they say: canonical text ->
+   * { count, quad }. A statement two documents both make counts twice; one a document makes twice counts once.
+   */
+  function statements(documents, prefixes) {
+    const out = new Map();
+    for (const doc of documents) {
+      const quads = parseDocument(doc, prefixes);
+      const label = blankLabels(quads);
+      const seen = new Set();
+      for (const q of quads) {
+        const raw = termText(q.subject, (b) => b) + " " + termText(q.predicate) + " " + termText(q.object, (b) => b);
+        if (seen.has(raw)) continue;
+        seen.add(raw);
+        const key = `${termText(q.subject, label)} ${termText(q.predicate)} ${termText(q.object, label)}`;
+        const hit = out.get(key);
+        if (hit) hit.count++;
+        else out.set(key, { count: 1, quad: q });
+      }
+    }
+    return out;
+  }
+
+  /** A statement for reading: IRIs by the documents' prefixes where they have one, blank nodes as []. */
+  function readable(q, prefixes) {
+    const known = Object.entries(Object.assign({}, core.STD_PREFIXES, prefixes)).sort((x, y) => y[1].length - x[1].length);
+    const term = (t) => {
+      if (t.termType === "BlankNode") return "[]";
+      if (t.termType === "NamedNode") {
+        const hit = known.find(([, ns]) => t.value.startsWith(ns) && /^[A-Za-z_][\w.-]*$/.test(t.value.slice(ns.length)));
+        return hit ? `${hit[0]}:${t.value.slice(hit[1].length)}` : `<${t.value}>`;
+      }
+      if (t.termType === "Quad") return `<<( ${term(t.subject)} ${term(t.predicate)} ${term(t.object)} )>>`;
+      return termText(t);
+    };
+    return `${term(q.subject)} ${term(q.predicate)} ${term(q.object)}`;
+  }
+
+  /**
+   * Whether documents `b` state exactly what documents `a` do (SD-23): the same statements, a document's blank nodes
+   * compared by what they say and lists in their order. `missing` counts the statements of `a` that `b` lacks and
+   * `extra` those of `b` that `a` lacks, each with up to `options.limit` (20) of them to read, statements about a
+   * named resource first. A document that does not parse throws, naming it.
+   */
+  function compareDocuments(a, b, options) {
+    const limit = options && options.limit !== undefined ? options.limit : 20;
+    const prefixes = {};
+    const left = statements(a, prefixes);
+    const right = statements(b, prefixes);
+    const difference = (from, to) => {
+      const lines = [];
+      let count = 0;
+      for (const [key, hit] of from) {
+        const n = hit.count - ((to.get(key) || {}).count || 0);
+        if (n <= 0) continue;
+        count += n;
+        lines.push([hit.quad.subject.termType === "BlankNode" ? 1 : 0, readable(hit.quad, prefixes)]);
+      }
+      lines.sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0));
+      return { count, examples: lines.slice(0, limit).map((x) => x[1]) };
+    };
+    const missing = difference(left, right);
+    const extra = difference(right, left);
+    return { same: missing.count === 0 && extra.count === 0, missing, extra };
+  }
+
+  /**
+   * Import documents and generate them again (SD-23): what importTurtle() gives, the generated Turtle documents as
+   * `files`, and whether they state exactly what the documents did. When `same` is false, editing the project and
+   * generating it would drop the `missing` statements, which the project cannot hold (tasks.md, Known limitations),
+   * or write the `extra` ones.
+   */
+  function roundTrip(documents, options) {
+    const imported = importTurtle(documents, options);
+    const files = generator.generate(imported.project).filter((f) => /\.ttl$/.test(f.name));
+    const diff = compareDocuments(documents, files.map((f) => ({ name: f.name, text: f.content })), options);
+    return Object.assign(imported, { files, same: diff.same, missing: diff.missing, extra: diff.extra });
+  }
+
+  /** What each type of term is to a revision of a set: a type, a field, a viewpoint or a concept. */
+  const TERM_KINDS = {
+    [OWL + "Class"]: "type", [RDFS + "Class"]: "type",
+    [OWL + "ObjectProperty"]: "field", [OWL + "DatatypeProperty"]: "field", [OWL + "AnnotationProperty"]: "field", [RDF + "Property"]: "field",
+    [ARCH + "Viewpoint"]: "viewpoint",
+    [SKOS + "Concept"]: "concept",
+  };
+
+  /**
+   * The terms that a later revision of a set keeps, as the platform reads them when it publishes one (its guide, *Publish
+   * a revision of a set*): each IRI under `namespace` that a document types as a class, a property, a viewpoint or a
+   * SKOS concept, or that a form names as a field's path, with its kinds, sorted. Removing or renaming one is a new
+   * language version, not a revision (SD-23).
+   */
+  function setTerms(documents, namespace) {
+    const found = new Map();
+    const add = (iri, kind) => { if (!found.has(iri)) found.set(iri, new Set()); found.get(iri).add(kind); };
+    for (const doc of documents) {
+      for (const q of parseDocument(doc)) {
+        if (q.predicate.value === SH + "path" && q.object.termType === "NamedNode" && q.object.value.startsWith(namespace)) add(q.object.value, "field");
+        if (q.predicate.value === RDF + "type" && q.subject.termType === "NamedNode" && q.subject.value.startsWith(namespace) &&
+          q.object.termType === "NamedNode" && TERM_KINDS[q.object.value]) add(q.subject.value, TERM_KINDS[q.object.value]);
+      }
+    }
+    const out = {};
+    for (const iri of [...found.keys()].sort()) out[iri] = [...found.get(iri)].sort();
+    return out;
   }
 
   function nsOf(iri) {
@@ -276,7 +464,11 @@
     const baseIri = ns.endsWith("onto#") ? ns.slice(0, -"onto#".length) : (ns.endsWith("#") ? ns.slice(0, -1) + "/" : ns);
     m.baseIri = baseIri;
     m.prefix = prefix;
-    m.slug = (baseIri.replace(/\/$/, "").split("/").pop() || prefix).toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
+    // The slug names the files, `<slug>-onto.ttl`, and the manifest names the ontology's file: the ontology's file
+    // name gives it back, so the set is generated again as it was (SD-23). An address that ends in a version, as a
+    // workspace's sets do, would give the version. Without such a file name, the base IRI's last part.
+    const ontologyFile = /(?:^|[\\/])([A-Za-z0-9][A-Za-z0-9._-]*)-onto\.ttl$/.exec(g.ontologyFiles.get(ontologyIri) || "");
+    m.slug = ontologyFile ? ontologyFile[1] : (baseIri.replace(/\/$/, "").split("/").pop() || prefix).toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
     m.lang = lang;
     const own = core.namespaces(project);
     const ownNs = { concept: own[prefix], taxonomy: own[prefix + "tax"], viewpoint: own[prefix + "vp"], notation: own[prefix + "not"] };
@@ -659,11 +851,14 @@
     if (m.notationSetName === `${m.name}StandardNotation`) m.notationSetName = "";
     m.imports = [...usedImports].filter(([p]) => p !== prefix && !pinnedImports.has(p))
       .map(([p, n]) => ({ prefix: p, namespace: n })).concat([...pinnedImports.values()]);
+    // The documents the language's own manifest names (SReq 1.4), so that a set made without one is generated again
+    // without it (SD-23); with no such manifest, all of them.
+    const ships = (property) => !ownManifest || g.iris(ownManifest, ARCH + property).length > 0;
     m.assets = {
-      shapes: true,
-      taxonomy: true,
-      viewpoints: true,
-      notation: true,
+      shapes: ships("formalRules"),
+      taxonomy: ships("conceptClassification"),
+      viewpoints: ships("architectureViewpoints"),
+      notation: ships("notationSet"),
     };
 
     report.unshift(
@@ -683,5 +878,5 @@
     return { project: core.normalize(project), report, identity };
   }
 
-  return { importTurtle, baseDocumentIris, parseAll, N3 };
+  return { importTurtle, baseDocumentIris, compareDocuments, roundTrip, setTerms, parseAll, N3 };
 });

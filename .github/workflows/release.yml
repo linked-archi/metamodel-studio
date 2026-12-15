@@ -48,7 +48,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          npm install --global --prefix "$RUNNER_TEMP/la" "./dist/linked-archi-metamodel-studio-$VERSION.tgz"
+          npm install --global --prefix "$RUNNER_TEMP/la" "./dist/linked.archi-metamodel-studio-$VERSION.tgz"
           "$RUNNER_TEMP/la/bin/la-studio" --version | grep -Fx "la-studio $VERSION"
 
       - name: The GitHub release, with both packages
@@ -56,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "dist/linked-archi-metamodel-studio-$VERSION.tgz" "dist/metamodel-studio-$VERSION.zip" \
+          gh release create "$GITHUB_REF_NAME" "dist/linked.archi-metamodel-studio-$VERSION.tgz" "dist/metamodel-studio-$VERSION.zip" \
             --title "Metamodel Studio $VERSION" --generate-notes --verify-tag
 
   # Called rather than triggered by the release: a release made with the workflow's token starts no other workflow.
