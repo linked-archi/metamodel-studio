@@ -285,7 +285,7 @@ release's:
 npm installs the package from its address, with no registry and no token:
 
 ```bash
-npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.2.0/linked-archi-metamodel-studio-0.2.0.tgz
+npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.0/linked.archi-metamodel-studio-0.3.0.tgz
 la-studio template cloudplatform -o cloudplatform.studio.json
 la-studio generate cloudplatform.studio.json -o out/
 la-studio serve                          # the page, at http://127.0.0.1:8000/
@@ -296,15 +296,15 @@ In a project, `npm install` with the same address gives the engine, as the page 
 
 ```js
 const fs = require("fs");
-const { core, generator, lint } = require("linked-archi-metamodel-studio");
+const { core, generator, lint } = require("@linked.archi/metamodel-studio");
 
 const project = core.normalize(JSON.parse(fs.readFileSync("cloudplatform.studio.json", "utf8")));
 for (const f of generator.generate(project)) fs.writeFileSync(f.name, f.content);
 console.log(lint.lint(project));
 ```
 
-From 0.3.0, the package is `@linked.archi/metamodel-studio`:
-`require("@linked.archi/metamodel-studio")`. Its calls may still change: the engine becomes a package of its own.
+Up to 0.2.0 the package was `linked-archi-metamodel-studio`. Its calls may still change: the engine becomes a
+package of its own.
 
 ## Layout
 

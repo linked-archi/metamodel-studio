@@ -4,6 +4,23 @@
 
 ---
 
+## Release 0.3.0 — 2026-12-15
+
+The studio in a host's page (SReq 14, SD-23), and the package's new name, `@linked.archi/metamodel-studio`
+(SD-24). Decision confirmed on 2026-12-15: `0.3.0`.
+
+- [x] `package.json`'s `version` `0.3.0`, the release's; the README's install address names `v0.3.0` and the
+  package's new file name, `linked.archi-metamodel-studio-0.3.0.tgz` (SD-19, SD-24)
+- [x] On the release's source: `npm ci`, `npm test` (55), the Python tests (13), `npm run test:kernel` (33), the
+  build and the page's checks (25)
+- [ ] The tag `v0.3.0`: `release.yml` makes the GitHub release with both packages, then the demo; CI on the same
+  commit
+- [ ] Checked: the release's two files, the demo's copies of them, an install from the release's address and
+  `la-studio --version`, a host's TypeScript against the installed contract, the page with no error logged
+- [ ] `package.json`'s `version` set to the one after, `0.3.1`
+- [ ] `@linked.archi/metamodel-studio` 0.3.0 on npm, published by hand from the release's file (SD-24), the
+  registry's copy compared with it; ninth in the platform's release order (`npm-releases.md`)
+
 ## In a host's page — 2026-12-15 (SReq 14, SD-23, SD-24)
 
 The studio framed by the workspace's Administration → Metamodel sets, to make extensions of the languages it serves
@@ -30,8 +47,8 @@ extensions only; the package `@linked.archi/metamodel-studio`. The work is in `.
   `roundTrip` and `setTerms`
 - [x] The first release under the new name is `0.3.0` (decision confirmed on 2026-12-15): `package.json`'s
   `version`, and the lockfile's, which also takes the new name. `npm test` (55) passes on it
-- [ ] Release `0.3.0` (tag `v0.3.0`), then publish `@linked.archi/metamodel-studio` on npm by hand (SD-24). The
-  engine on npm, 0.1.0, has none of the three new calls until its next release
+- [ ] Released in `0.3.0`, and on npm: *Release 0.3.0*, above. The engine on npm, 0.1.0, has none of the three
+  new calls until its next release
 
 ## Release 0.2.0 — 2026-12-06
 
