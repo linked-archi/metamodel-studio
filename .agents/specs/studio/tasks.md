@@ -13,11 +13,14 @@ The studio in a host's page (SReq 14, SD-23), and the package's new name, `@link
   package's new file name, `linked.archi-metamodel-studio-0.3.0.tgz` (SD-19, SD-24)
 - [x] On the release's source: `npm ci`, `npm test` (55), the Python tests (13), `npm run test:kernel` (33), the
   build and the page's checks (25)
-- [ ] The tag `v0.3.0`: `release.yml` makes the GitHub release with both packages, then the demo; CI on the same
-  commit
-- [ ] Checked: the release's two files, the demo's copies of them, an install from the release's address and
-  `la-studio --version`, a host's TypeScript against the installed contract, the page with no error logged
-- [ ] `package.json`'s `version` set to the one after, `0.3.1`
+- [x] The tag `v0.3.0` (`2fc358a`): `release.yml` made the GitHub release *Metamodel Studio 0.3.0* with both
+  packages, then deployed the demo; CI passed on the same commit
+- [x] Checked: the release's two files have GitHub's digests (`e3741488…`, `19e262c9…`), the demo's copies are the
+  same bytes, and their contents equal a local build from the tag. Installed from the release's address, the
+  package says `la-studio 0.3.0`, generates a set and brings it back exactly; a host's TypeScript compiles against
+  the installed contract; Studio's kernel checks (33) pass on the installed package's engine. The live page, its
+  `?host` address and `packages/` load with no error logged or request failed
+- [x] `package.json`'s `version` set to the one after, `0.3.1`
 - [ ] `@linked.archi/metamodel-studio` 0.3.0 on npm, published by hand from the release's file (SD-24), the
   registry's copy compared with it; ninth in the platform's release order (`npm-releases.md`)
 
