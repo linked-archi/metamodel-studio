@@ -21,10 +21,13 @@ since 0.3.0. Decision confirmed on 2026-12-16: `0.3.1`.
   contract; Studio's kernel checks (33) pass on the installed package's engine. The live page, its `?host` address
   and `packages/` load with no error logged or request failed
 - [x] `package.json`'s `version` set to the one after, `0.3.2`
-- [ ] The trusted publisher on npm (*npm from the release workflow*, below), then the run's approval in the
-  environment `npm`, then npm's approval of the staged version
-- [ ] Checked: npm's `dist.integrity` is the run's summary's, the version's page shows its provenance, and
-  installed by name in a clean project it says `la-studio 0.3.1` and passes Studio's kernel checks
+- [x] The trusted publisher on npm (*npm from the release workflow*, below), then the run's approval in the
+  environment `npm`, then npm's approval of the staged version: `0.3.1` on npm on 2026-12-16, under `latest`
+- [x] Checked: npm's `dist.integrity` is the run's summary's, and its file the release's byte for byte. Its
+  provenance names this repository, `release.yml`, the tag `v0.3.1`, its commit and the run; `npm audit
+  signatures` verifies the registry's signature and the attestation. Installed by name in a clean project, it says
+  `la-studio 0.3.1`, generates a set and brings it back exactly, a host's TypeScript compiles against its contract,
+  and Studio's kernel checks (33) pass on its engine
 
 ## npm from the release workflow — 2026-12-16 (SReq 10.5, 10.6, SD-24)
 
@@ -40,9 +43,12 @@ confirmed on 2026-12-16.
 - [x] Once, on GitHub (2026-12-16): the environment `npm`, with a required reviewer and the tag pattern `v*` only
   (*Prevent self-review* cleared); the ruleset `release tags`, active on the tags `v*`, which organization and
   repository admins and maintainers may create, move or delete
-- [ ] Once, on npm, just before the run's approval (unused, it expires after 48 hours): the trusted publisher,
-  GitHub Actions, `linked-archi`, `metamodel-studio`, `release.yml`, `npm`, staging only
-- [ ] The first release through it: *Release 0.3.1*, above
+- [x] Once, on npm (2026-12-16), just before the run's approval: the trusted publisher, GitHub Actions,
+  `linked-archi`, `metamodel-studio`, `release.yml`, `npm`. npm records that `0.3.1` came through it and which
+  maintainer approved it
+- [ ] Confirmed by a maintainer, with two-factor authentication: the trusted publisher allows staging only
+  (`npm trust list @linked.archi/metamodel-studio`, or the package's *Settings › Trusted publishing*)
+- [x] The first release through it: *Release 0.3.1*, above
 
 ## Release 0.3.0 — 2026-12-15
 
