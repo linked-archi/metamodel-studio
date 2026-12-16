@@ -284,16 +284,16 @@ release's:
 
 From 0.3.0 the npm package is on npm as `@linked.archi/metamodel-studio`, the same file as the release's
 (*The studio's package on npm*). npm also installs it from the release's address, with no registry and no token:
-`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.0/linked.archi-metamodel-studio-0.3.0.tgz`.
+`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.1/linked.archi-metamodel-studio-0.3.1.tgz`.
 
 ```bash
-npm install --global @linked.archi/metamodel-studio@0.3.0
+npm install --global @linked.archi/metamodel-studio@0.3.1
 la-studio template cloudplatform -o cloudplatform.studio.json
 la-studio generate cloudplatform.studio.json -o out/
 la-studio serve                          # the page, at http://127.0.0.1:8000/
 ```
 
-In a project, `npm install @linked.archi/metamodel-studio@0.3.0` gives the engine, as the page has it in
+In a project, `npm install @linked.archi/metamodel-studio@0.3.1` gives the engine, as the page has it in
 `window.LAStudio`:
 
 ```js
@@ -418,9 +418,9 @@ Each release, once its tag is pushed (*Releases and the demo*):
 3. **Checked:** `npm view @linked.archi/metamodel-studio@<version> dist.integrity` says the integrity of the run's
    summary, and the version's page on npmjs.com shows its provenance.
 
-The package was made on npm on 2026-12-16 with a placeholder, `0.0.0-stage`, since npm sets a trusted publisher
-only for a package it has. `0.3.0` was published by hand from the release's file, byte for byte, without
-provenance: its tag's workflow had no `npm` job.
+`0.3.0` was staged by hand on 2026-12-16, from the release's file, and approved on npm: the same bytes, without
+provenance, since its tag's workflow had no `npm` job. `0.0.0-stage` is npm's own placeholder, made when a
+package's first version is staged. `0.3.1` is the first release through the workflow.
 
 ## Releases and the demo
 

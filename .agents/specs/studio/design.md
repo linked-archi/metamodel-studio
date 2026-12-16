@@ -269,10 +269,10 @@ Each release carries the page, the command line and the engine as packages, and 
     trusted publisher may only stage. The reviewer of the environment approves the run, then a maintainer the staged
     version on npm, with two-factor authentication, so neither a changed workflow nor a GitHub account alone
     publishes a version. A version with a label goes under the dist-tag `next`.
-  - **0.3.0 by hand.** The package was made on npm on 2026-12-16 with the placeholder `0.0.0-stage`, since npm sets
-    a trusted publisher only for a package it has, and 0.3.0 was published by hand from the release's file, byte for
-    byte, without provenance: its tag's workflow had no job `npm`. The next release is the first through the
-    workflow.
+  - **0.3.0 by hand.** 0.3.0 was staged by hand on 2026-12-16, from the release's file, and approved on npm: the
+    same bytes, without provenance, since its tag's workflow had no job `npm`. `0.0.0-stage` is npm's own
+    placeholder, made when a package's first version is staged. Decision confirmed on 2026-12-16: 0.3.1, with no
+    other change, is the first release through the workflow.
   - **0.3.0 is the first release under the new name.** Decision confirmed on 2026-12-15: it adds the host mode
     and renames the package.
 

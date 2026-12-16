@@ -4,6 +4,21 @@
 
 ---
 
+## Release 0.3.1 — 2026-12-16
+
+The first release through `release.yml`'s job `npm` (*npm from the release workflow*, below), with no other change
+since 0.3.0. Decision confirmed on 2026-12-16: `0.3.1`.
+
+- [x] The README's install lines name `0.3.1`; `package.json`'s `version` is `0.3.1` already (SD-19, SD-24)
+- [x] On the release's source: `npm ci`, `npm test` (55), the Python tests (13), `npm run test:kernel` (33), the
+  build and the page's checks (25)
+- [ ] The tag `v0.3.1`: `release.yml` makes the GitHub release *Metamodel Studio 0.3.1* with both packages and
+  deploys the demo; CI on the same commit
+- [ ] The run's approval in the environment `npm`, then npm's approval of the staged version
+- [ ] Checked: npm's `dist.integrity` is the run's summary's, the version's page shows its provenance, and
+  installed by name in a clean project it says `la-studio 0.3.1` and passes Studio's kernel checks
+- [ ] `package.json`'s `version` set to the one after, `0.3.2`
+
 ## npm from the release workflow — 2026-12-16 (SReq 10.5, 10.6, SD-24)
 
 `@linked.archi/metamodel-studio` published to npm by `release.yml`, as the kernel is by its workflow. Decision
@@ -15,12 +30,12 @@ confirmed on 2026-12-16.
   label, with npm 11 and the run's OIDC token (SD-24)
 - [x] The README (*Installing*, *The studio's package on npm*, *Releases and the demo*), SReq 10.5 and 10.6, SD-19,
   SD-24, the open questions and the conventions
-- [ ] Once, on GitHub: the environment `npm`, with a required reviewer and the tag pattern `v*` only (*Prevent
-  self-review* cleared); the ruleset `release tags`
-- [ ] Once, on npm, just before the first release through the workflow (unused, it expires after 48 hours): the
-  trusted publisher, GitHub Actions, `linked-archi`, `metamodel-studio`, `release.yml`, `npm`, staging only
-- [ ] The first release through it: the run's two approvals; then npm's `dist.integrity` against the run's summary,
-  the provenance on npmjs.com, an install by name in a clean project, and Studio's kernel checks on it
+- [x] Once, on GitHub (2026-12-16): the environment `npm`, with a required reviewer and the tag pattern `v*` only
+  (*Prevent self-review* cleared); the ruleset `release tags`, active on the tags `v*`, which organization and
+  repository admins and maintainers may create, move or delete
+- [ ] Once, on npm, just before the run's approval (unused, it expires after 48 hours): the trusted publisher,
+  GitHub Actions, `linked-archi`, `metamodel-studio`, `release.yml`, `npm`, staging only
+- [ ] The first release through it: *Release 0.3.1*, above
 
 ## Release 0.3.0 — 2026-12-15
 
@@ -39,10 +54,10 @@ The studio in a host's page (SReq 14, SD-23), and the package's new name, `@link
   the installed contract; Studio's kernel checks (33) pass on the installed package's engine. The live page, its
   `?host` address and `packages/` load with no error logged or request failed
 - [x] `package.json`'s `version` set to the one after, `0.3.1`
-- [x] `@linked.archi/metamodel-studio` 0.3.0 on npm (2026-12-16, `sha512-Zyp+y04Q…`), published by hand from the
-  release's file (SD-24), after the placeholder `0.0.0-stage`: the registry's copy is the release's file byte for
-  byte; installed by name in a clean project, its lockfile names that integrity, it says `la-studio 0.3.0`, and
-  Studio's kernel checks (33) pass on its engine
+- [x] `@linked.archi/metamodel-studio` 0.3.0 on npm (2026-12-16, `sha512-Zyp+y04Q…`), staged by hand from the
+  release's file and approved (SD-24); npm made its placeholder, `0.0.0-stage`, with it. The registry's copy is
+  the release's file byte for byte; installed by name in a clean project, its lockfile names that integrity, it
+  says `la-studio 0.3.0`, and Studio's kernel checks (33) pass on its engine
 - [ ] Ninth in the platform's release order (`docs/npm-releases.md` in the platform)
 
 ## In a host's page — 2026-12-15 (SReq 14, SD-23, SD-24)
