@@ -12,12 +12,19 @@ since 0.3.0. Decision confirmed on 2026-12-16: `0.3.1`.
 - [x] The README's install lines name `0.3.1`; `package.json`'s `version` is `0.3.1` already (SD-19, SD-24)
 - [x] On the release's source: `npm ci`, `npm test` (55), the Python tests (13), `npm run test:kernel` (33), the
   build and the page's checks (25)
-- [ ] The tag `v0.3.1`: `release.yml` makes the GitHub release *Metamodel Studio 0.3.1* with both packages and
-  deploys the demo; CI on the same commit
-- [ ] The run's approval in the environment `npm`, then npm's approval of the staged version
+- [x] The tag `v0.3.1` (`61336b9`): `release.yml` made the GitHub release *Metamodel Studio 0.3.1* with both
+  packages, then deployed the demo; CI passed on the same commit. The job `npm` waits in the environment `npm`
+- [x] Checked: the release's two files have GitHub's digests (`f83f8cf3…`, `24a143d0…`), and the npm package the
+  SHA-256 and integrity of the run's summary (`sha512-o++zhXK5…`); the demo's copies are the same bytes, and their
+  contents equal a local build from the tag. Installed from the release's address, the package says
+  `la-studio 0.3.1`, generates a set and brings it back exactly; a host's TypeScript compiles against the installed
+  contract; Studio's kernel checks (33) pass on the installed package's engine. The live page, its `?host` address
+  and `packages/` load with no error logged or request failed
+- [x] `package.json`'s `version` set to the one after, `0.3.2`
+- [ ] The trusted publisher on npm (*npm from the release workflow*, below), then the run's approval in the
+  environment `npm`, then npm's approval of the staged version
 - [ ] Checked: npm's `dist.integrity` is the run's summary's, the version's page shows its provenance, and
   installed by name in a clean project it says `la-studio 0.3.1` and passes Studio's kernel checks
-- [ ] `package.json`'s `version` set to the one after, `0.3.2`
 
 ## npm from the release workflow — 2026-12-16 (SReq 10.5, 10.6, SD-24)
 
