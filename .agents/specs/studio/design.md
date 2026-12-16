@@ -166,8 +166,8 @@ Each release carries the page, the command line and the engine as packages, and 
   nothing served the page yet (SReq 10.4–10.6).
   - **As rdf2docs publishes.** `ci.yml` runs on every push and pull request. `release.yml` runs on a tag
     `v<major>.<minor>.<patch>`: it attaches both packages to a GitHub release, then calls `demo.yml`, which also
-    runs by hand. A release made with the workflow's token starts no other workflow, so the demo is called, not
-    triggered.
+    runs by hand, and stages the npm package on npm (SD-24). A release made with the workflow's token starts no
+    other workflow, so the demo is called, not triggered.
   - **Two packages.** The npm package, `@linked.archi/metamodel-studio` (SD-24; `linked-archi-metamodel-studio` up
     to 0.2.0), has the `la-studio` command, the engine for Node, the page, which `la-studio serve` serves on the
     computer it runs on, and a host's contract, `host.d.ts` (SD-23). `index.js` gives the page's `window.LAStudio`
@@ -261,9 +261,18 @@ Each release carries the page, the command line and the engine as packages, and 
   - **The files keep their addresses.** npm packs the package as `linked.archi-metamodel-studio-<version>.tgz`.
     Releases up to 0.2.0 attached `linked-archi-metamodel-studio-<version>.tgz`, at addresses that stay as they are.
     `npm run build` clears both names from `dist/`.
-  - **Published by hand.** The package a release attaches has no `private` and has a `publishConfig` for the public
-    registry with public access, so the tarball installed from a release's address is the one put on npm. As for the
-    engine (SD-11), a person publishes it; no workflow holds an npm token.
+  - **One file for both.** The package a release attaches has no `private` and has a `publishConfig` for the public
+    registry with public access, so the tarball installed from a release's address is the one on npm.
+  - **Staged on npm by the release workflow.** Decision confirmed on 2026-12-16, as the kernel is published (its
+    `RELEASING.md`): `release.yml`'s job `npm` stages the file the release attaches, by trusted publishing with
+    provenance, in the environment `npm`. No workflow holds an npm token: npm takes the run's OIDC token, and the
+    trusted publisher may only stage. The reviewer of the environment approves the run, then a maintainer the staged
+    version on npm, with two-factor authentication, so neither a changed workflow nor a GitHub account alone
+    publishes a version. A version with a label goes under the dist-tag `next`.
+  - **0.3.0 by hand.** The package was made on npm on 2026-12-16 with the placeholder `0.0.0-stage`, since npm sets
+    a trusted publisher only for a package it has, and 0.3.0 was published by hand from the release's file, byte for
+    byte, without provenance: its tag's workflow had no job `npm`. The next release is the first through the
+    workflow.
   - **0.3.0 is the first release under the new name.** Decision confirmed on 2026-12-15: it adds the host mode
     and renames the package.
 
@@ -272,7 +281,7 @@ Each release carries the page, the command line and the engine as packages, and 
 | Question | Where it is decided |
 |---|---|
 | Published engine archive qualification | A2 and SD-11. Confirm publisher access and approve the public npm archive. |
-| Publishing `@linked.archi/metamodel-studio` 0.3.0 on npm | SD-24: by hand, after the release, with an account that can publish in `@linked.archi` |
+| Staging the engine's package, `@linked.archi/metamodel-engine`, from a workflow as the studio's is | SD-11: by hand today. Its version is its own (`packages/engine/package.json`), so it needs a tag of its own |
 | Editing revisions of sets the project model cannot hold whole, such as the published ArchiMate 4.0 | *Known limitations*; until then the studio refuses them (SD-23) |
 | Previewing an imported own shape from its path templates (now: its fallback) | A2 |
 | What import drops from published sets: icons, alternative styles, rendering modes, presentation contexts, element and principle shapes, relationship tables, a relationship's super-property in core, forms at other IRIs | A2–A4, as the workspace needs them |

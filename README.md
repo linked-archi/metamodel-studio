@@ -282,16 +282,18 @@ release's:
 - **The page as a zip**, `metamodel-studio-<version>.zip`: unzip it and open `index.html`, or put the
   folder on any static host.
 
-npm installs the package from its address, with no registry and no token:
+From 0.3.0 the npm package is on npm as `@linked.archi/metamodel-studio`, the same file as the release's
+(*The studio's package on npm*). npm also installs it from the release's address, with no registry and no token:
+`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.0/linked.archi-metamodel-studio-0.3.0.tgz`.
 
 ```bash
-npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.0/linked.archi-metamodel-studio-0.3.0.tgz
+npm install --global @linked.archi/metamodel-studio@0.3.0
 la-studio template cloudplatform -o cloudplatform.studio.json
 la-studio generate cloudplatform.studio.json -o out/
 la-studio serve                          # the page, at http://127.0.0.1:8000/
 ```
 
-In a project, `npm install` with the same address gives the engine, as the page has it in
+In a project, `npm install @linked.archi/metamodel-studio@0.3.0` gives the engine, as the page has it in
 `window.LAStudio`:
 
 ```js
@@ -384,20 +386,41 @@ npm publish ./dist/npm/linked.archi-metamodel-engine-0.1.0.tgz --ignore-scripts 
 Download that exact version from npm, compare the archive digest and repeat the kernel checks
 on a clean registry install. The engine is the eighth package in the Phase C release order.
 
-### Publish the studio's package
+### The studio's package on npm
 
-From 0.3.0, the npm package a release attaches is the one for npm: it has no
-`private`, and its `publishConfig` names the public registry, with public access. After the release,
-publish that file by hand, with an account that can publish in `@linked.archi`:
+`release.yml` publishes `@linked.archi/metamodel-studio` to npm, as the kernel's workflow publishes the kernel.
+The npm package a release attaches is the one for npm: it has no `private`, and its `publishConfig` names the
+public registry, with public access. After the GitHub release, the job `npm` stages that file on npm by trusted
+publishing, with provenance: npm takes the run's OIDC token for this repository, this workflow and the environment
+`npm`, and no workflow holds an npm token. The trusted publisher may only stage, so two approvals publish a
+version: the reviewer of the environment `npm` approves the run, then a maintainer the staged version on npm, with
+two-factor authentication. A version with a label, such as `0.4.0-rc.1`, goes under the dist-tag `next`.
 
-```sh
-curl -fLO https://github.com/linked-archi/metamodel-studio/releases/download/v<version>/linked.archi-metamodel-studio-<version>.tgz
-npm publish ./linked.archi-metamodel-studio-<version>.tgz --ignore-scripts --access public \
-  --registry=https://registry.npmjs.org/
-```
+Once, before the first release through the workflow:
 
-Then install `@linked.archi/metamodel-studio@<version>` in a clean project and compare npm's copy
-with the release's file.
+1. On GitHub, in the repository's *Settings*, by a maintainer: *Environments*, `npm`, with a required reviewer and
+   the deployment tag pattern `v*` only; with one maintainer, clear *Prevent self-review*. And *Rules ›
+   Rulesets*, `release tags`: the tags `v*`, which only maintainers may create, move or delete.
+2. On npm, the package's *Settings › Trusted publishing*: GitHub Actions, the organization `linked-archi`, the
+   repository `metamodel-studio`, the workflow `release.yml` and the environment `npm`. Under *Allowed actions*,
+   leave *Allow npm publish* and *Allow npm dist-tag* unchecked: `npm stage publish` is all the workflow runs. Or
+   `npm trust github @linked.archi/metamodel-studio --file release.yml --repo linked-archi/metamodel-studio --env npm
+   --allow-stage-publish`. A configuration no release has used expires 48 hours after it is made: add it just
+   before the release, or delete it and add it again.
+
+Each release, once its tag is pushed (*Releases and the demo*):
+
+1. **The run's approval.** In *Actions*, the run waits at `npm` for the environment's reviewer: *Review
+   deployments*, then approve. The `release` job's summary gives the npm package's SHA-256 and integrity.
+2. **npm's approval**, with two-factor authentication: the package's *Staged Packages* tab on npmjs.com,
+   *Approve*; or `npm stage list @linked.archi/metamodel-studio` for its id, then `npm stage approve <stage-id>`.
+   Until then `npm install @linked.archi/metamodel-studio@<version>` finds nothing.
+3. **Checked:** `npm view @linked.archi/metamodel-studio@<version> dist.integrity` says the integrity of the run's
+   summary, and the version's page on npmjs.com shows its provenance.
+
+The package was made on npm on 2026-12-16 with a placeholder, `0.0.0-stage`, since npm sets a trusted publisher
+only for a package it has. `0.3.0` was published by hand from the release's file, byte for byte, without
+provenance: its tag's workflow had no `npm` job.
 
 ## Releases and the demo
 
@@ -406,7 +429,7 @@ Three GitHub Actions workflows, in `.github/workflows/`:
 | Workflow | Runs on | Does |
 |---|---|---|
 | `ci.yml` | every push to `main`, every pull request | the Node and Python checks, the command line, the build, and the kernel checks |
-| `release.yml` | a tag `v<major>.<minor>.<patch>` | the standalone Studio's npm tarball and zip at the tag's version, attached to a GitHub release with generated notes, followed by the demo |
+| `release.yml` | a tag `v<major>.<minor>.<patch>` | the standalone Studio's npm tarball and zip at the tag's version, attached to a GitHub release with generated notes, followed by the demo, and the same npm tarball staged on npm (*The studio's package on npm*) |
 | `demo.yml` | each release, and by hand | the page on GitHub Pages, with the release's two files under `packages/`; by hand, a development build of the branch chosen |
 
 `package.json`'s `version` is the next release's. To release, tag and push the tag, then set

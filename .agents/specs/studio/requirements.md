@@ -156,13 +156,13 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
    starting point as it came; otherwise only when the visitor agrees, and Undo brings the project back. The
    parameter then leaves the address. The Overview says where to start until the viewer hides it.
 5. The command line, the engine and the page install as one npm package with no dependencies,
-   `@linked.archi/metamodel-studio`, from the address of its tarball, or from npm once it is released there (SD-24).
+   `@linked.archi/metamodel-studio`, from npm or from the address of its tarball (SD-24).
    `la-studio` runs every command; `require` gives the engine as the page has it; `la-studio serve` serves the page
    on the computer it runs on, and nothing outside the package's folder.
 6. One command builds the demo site and both packages: the npm package and the page as a zip. A release builds
-   them at its tag's version, attaches both to a GitHub release, and publishes the demo with the same two files on
-   GitHub Pages. Any other build is marked as a development build of its commit, and building a version again
-   gives the same bytes.
+   them at its tag's version, attaches both to a GitHub release, publishes the demo with the same two files on
+   GitHub Pages, and stages the same npm package on npm, public once a maintainer approves it (SD-24). Any other
+   build is marked as a development build of its commit, and building a version again gives the same bytes.
 
 ### Requirement 11: Editing hierarchies and classification
 

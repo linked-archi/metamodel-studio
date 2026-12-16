@@ -2,7 +2,8 @@
 #
 # Builds both packages at the tag's version and attaches them to a GitHub release: the npm package (the la-studio
 # command, the engine for Node, and the page) and the page as a zip. Then the demo site, with the same two files
-# (design.md, SD-19).
+# (design.md, SD-19). And the same npm package staged on npm as @linked.archi/metamodel-studio, by trusted
+# publishing with provenance (SD-24; the README's "The studio's package on npm").
 name: Release
 
 on:
@@ -51,6 +52,31 @@ jobs:
           npm install --global --prefix "$RUNNER_TEMP/la" "./dist/linked.archi-metamodel-studio-$VERSION.tgz"
           "$RUNNER_TEMP/la/bin/la-studio" --version | grep -Fx "la-studio $VERSION"
 
+      # What the consumers' lockfiles will name, and what npm's copy is compared with once it is approved.
+      - name: The npm package's SHA-256 and integrity, in the run's summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          FILE="linked.archi-metamodel-studio-$VERSION.tgz"
+          SHA256="$(sha256sum "dist/$FILE" | cut -d' ' -f1)"
+          INTEGRITY="sha512-$(openssl dgst -sha512 -binary "dist/$FILE" | base64 -w0)"
+          echo "$FILE  SHA-256 $SHA256  integrity $INTEGRITY"
+          {
+            echo "### @linked.archi/metamodel-studio $VERSION"
+            echo
+            echo "| File | SHA-256 | Integrity |"
+            echo "|---|---|---|"
+            echo "| \`$FILE\` | \`$SHA256\` | \`$INTEGRITY\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The one file the npm job stages: the one the release attaches.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: dist/linked.archi-metamodel-studio-${{ steps.version.outputs.version }}.tgz
+          retention-days: 7
+          if-no-files-found: error
+
       - name: The GitHub release, with both packages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,3 +95,41 @@ jobs:
     uses: ./.github/workflows/demo.yml
     with:
       version: ${{ needs.release.outputs.version }}
+
+  # After the release: its npm package, the same file, staged on npm by trusted publishing, with provenance. npm
+  # takes the run's OIDC token for this repository, this workflow and the environment npm, and needs no secret. The
+  # trusted publisher may only stage, not publish nor change dist-tags, so neither a changed workflow nor a GitHub
+  # account alone can publish a version. The environment admits v* tags only and its required reviewer approves the
+  # run; the staged version is public once a maintainer approves it on npm, with two-factor authentication. A
+  # version with a label, such as 0.4.0-rc.1, goes under the dist-tag next (SD-24).
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@linked.archi/metamodel-studio/v/${{ needs.release.outputs.version }}
+    concurrency:
+      group: npm-release
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write   # the OIDC token npm takes, and signs the provenance with
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+
+      - name: npm 11.15.0 or later, which stages
+        run: npm install --global npm@11
+
+      - name: Staged on npm
+        run: |
+          case "$VERSION" in *-*) DIST_TAG=next ;; *) DIST_TAG=latest ;; esac
+          npm stage publish "./linked.archi-metamodel-studio-$VERSION.tgz" --access public --tag "$DIST_TAG" --provenance

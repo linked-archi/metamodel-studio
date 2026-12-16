@@ -4,6 +4,24 @@
 
 ---
 
+## npm from the release workflow — 2026-12-16 (SReq 10.5, 10.6, SD-24)
+
+`@linked.archi/metamodel-studio` published to npm by `release.yml`, as the kernel is by its workflow. Decision
+confirmed on 2026-12-16.
+
+- [x] `release.yml`: the job `release` writes the npm package's SHA-256 and integrity to the run's summary and keeps
+  the file as the artifact `npm-package`; the job `npm`, after it, in the environment `npm`, stages that file with
+  `npm stage publish --access public --provenance`, under the dist-tag `latest`, or `next` for a version with a
+  label, with npm 11 and the run's OIDC token (SD-24)
+- [x] The README (*Installing*, *The studio's package on npm*, *Releases and the demo*), SReq 10.5 and 10.6, SD-19,
+  SD-24, the open questions and the conventions
+- [ ] Once, on GitHub: the environment `npm`, with a required reviewer and the tag pattern `v*` only (*Prevent
+  self-review* cleared); the ruleset `release tags`
+- [ ] Once, on npm, just before the first release through the workflow (unused, it expires after 48 hours): the
+  trusted publisher, GitHub Actions, `linked-archi`, `metamodel-studio`, `release.yml`, `npm`, staging only
+- [ ] The first release through it: the run's two approvals; then npm's `dist.integrity` against the run's summary,
+  the provenance on npmjs.com, an install by name in a clean project, and Studio's kernel checks on it
+
 ## Release 0.3.0 — 2026-12-15
 
 The studio in a host's page (SReq 14, SD-23), and the package's new name, `@linked.archi/metamodel-studio`
@@ -21,8 +39,11 @@ The studio in a host's page (SReq 14, SD-23), and the package's new name, `@link
   the installed contract; Studio's kernel checks (33) pass on the installed package's engine. The live page, its
   `?host` address and `packages/` load with no error logged or request failed
 - [x] `package.json`'s `version` set to the one after, `0.3.1`
-- [ ] `@linked.archi/metamodel-studio` 0.3.0 on npm, published by hand from the release's file (SD-24), the
-  registry's copy compared with it; ninth in the platform's release order (`npm-releases.md`)
+- [x] `@linked.archi/metamodel-studio` 0.3.0 on npm (2026-12-16, `sha512-Zyp+y04Q…`), published by hand from the
+  release's file (SD-24), after the placeholder `0.0.0-stage`: the registry's copy is the release's file byte for
+  byte; installed by name in a clean project, its lockfile names that integrity, it says `la-studio 0.3.0`, and
+  Studio's kernel checks (33) pass on its engine
+- [ ] Ninth in the platform's release order (`docs/npm-releases.md` in the platform)
 
 ## In a host's page — 2026-12-15 (SReq 14, SD-23, SD-24)
 
@@ -50,8 +71,8 @@ extensions only; the package `@linked.archi/metamodel-studio`. The work is in `.
   `roundTrip` and `setTerms`
 - [x] The first release under the new name is `0.3.0` (decision confirmed on 2026-12-15): `package.json`'s
   `version`, and the lockfile's, which also takes the new name. `npm test` (55) passes on it
-- [ ] Released in `0.3.0`, and on npm: *Release 0.3.0*, above. The engine on npm, 0.1.0, has none of the three
-  new calls until its next release
+- [x] Released in `0.3.0`, and on npm since 2026-12-16: *Release 0.3.0*, above
+- [ ] The engine on npm, 0.1.0, has none of the three new calls until its next release
 
 ## Release 0.2.0 — 2026-12-06
 
@@ -403,6 +424,10 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
 
 ## Change log
 
+- **2026-12-16. npm from the release workflow (SReq 10.5, 10.6, SD-24).** A release stages its npm package on npm
+  as `@linked.archi/metamodel-studio`, by trusted publishing with provenance, as the kernel's workflow does; the
+  reviewer of the environment `npm` approves the run, and a maintainer the staged version on npm. 0.3.0 was
+  published by hand from the release's file. *release.yml, README.md*
 - **2026-12-15. The studio in a host's page (SReq 14, SD-23, SD-24).** `index.html?host` opens a new extension, or
   the next revision of one, for the page that frames it, over one message port, and hands back the Turtle it
   generates, with what the platform would refuse said while editing. A revision opens only when importing and

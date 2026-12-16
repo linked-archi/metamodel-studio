@@ -24,8 +24,9 @@ Decision confirmed on 2026-12-15:
   - it hands back the generated files;
   - it has a typed message contract.
 - **The npm package is `@linked.archi/metamodel-studio`,** the package `npm run build` packs today under the name
-  `linked-archi-metamodel-studio`. The host installs it from npm by exact version. It is released on npm by hand,
-  after the studio's own release.
+  `linked-archi-metamodel-studio`. The host installs it from npm by exact version. 0.3.0 was published on npm by
+  hand on 2026-12-16; from the next release, `release.yml` stages each one there (decision confirmed on 2026-12-16,
+  SD-24).
 - **The order:** the host mode and PD-21 first; the workspace's and the platform's parts after them.
 - **The next release is `0.3.0`,** the first under the new name: it adds the host mode and renames the package.
   `package.json` and the lockfile name it.
@@ -84,8 +85,8 @@ Proposed with the work and confirmed on 2026-12-15:
 
 ## To continue
 
-- Release `0.3.0` (tag `v0.3.0`), then publish `@linked.archi/metamodel-studio` on npm by hand (SD-24), before the
-  workspace pins it.
+- `0.3.0` is released (tag `v0.3.0`) and on npm since 2026-12-16, the release's file byte for byte; the workspace
+  can pin it. The next release goes to npm through `release.yml` (`tasks.md`, *npm from the release workflow*).
 - The engine package's next version, for the three new importer calls: 0.1.0 on npm has none of them.
 - The workspace's side (the two actions, the frame, its texts) and the platform's (serving the page with its own
   content security policy) are theirs, after this.

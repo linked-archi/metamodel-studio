@@ -63,7 +63,8 @@ The workspace frames the studio's own page in Administration → Metamodel sets 
   (development dependencies, Node 22+; the kernel from npm, at its exact version); Playwright for the page (a
   development dependency, with the installed Chrome or Playwright's Chromium).
 - **Releases:** GitHub Actions, as rdf2docs; the npm package packed by npm, the zip by `js/zip.js`. Nothing to
-  install for either.
+  install for either. The release workflow stages the npm package on npm by trusted publishing, as the kernel's
+  does; a maintainer approves it there (SD-24).
 
 ## File Structure
 
