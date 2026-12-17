@@ -64,7 +64,8 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
    (source, target) pairs, over `arch:source` and `arch:target`.
 2. Each source type gets a node shape over its direct predicates, so the plain triple is checked too.
 3. An attribute gets a property shape with its datatype, cardinality and allowed values.
-4. A relationship type with no rules is left unconstrained.
+4. A relationship type with no rules gets no shape of its own; the shapes of the types above it with rules still
+   apply to it (SD-25).
 
 ### Requirement 4: Classification and proposal orders
 
@@ -121,8 +122,9 @@ guarantees its users and the tools that read its output: la-gram and the Linked.
 
 1. Checks find what would make the documents wrong (error), what is valid but probably unintended (warning) and
    what is worth a look (info), each linked to the item. Among them: undefined references, duplicate or invalid
-   ids, cycles, subtypes allowing more than their parent, unknown shapes, line styles and line ends, own shapes
-   without an outline, proposal orders naming what is not a relationship type, more than one general order.
+   ids, cycles, subtypes allowing more than the types above them (12.8), unknown shapes, line styles and line
+   ends, own shapes without an outline, proposal orders naming what is not a relationship type, more than one
+   general order.
 
 ### Requirement 9: Agreement with the kernel
 
@@ -218,6 +220,9 @@ A metamodel that extends or tailors another shows that other one, its base, besi
    the base by those three, with its namespace and prefix; nothing of the base is written. Import restores the pin.
    For a pinned import the studio shows only a base whose manifest and ontology say the same three, and the checks
    say when the pinned version is not loaded. The Overview can pin the version of the base it shows.
+8. The checks compare a relationship type's rules with those of the nearest type above it that has rules, the
+   project's or a base's, and warn of a pair outside them, naming one (SD-25). A base's rules are compared when the
+   studio carries the base: one loaded in the browser, or a host's, keeps none (SD-18).
 
 ### Requirement 13: What the workspace's forms need
 

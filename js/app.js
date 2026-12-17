@@ -48,6 +48,8 @@
   // added for showing (`ctx`). Never saved in the project; documents loaded for a base stay in this browser.
   let loadedBases = loadBases();
   let bases = [];
+  /** Where `bases` came from: lint reads the languages they extend in turn from them (SD-25). */
+  let candidates = [];
   let ctx = project;
   let labelIndex = null;
   const history = { undo: [], redo: [] };
@@ -107,7 +109,8 @@
     return HOST ? loaded : loaded.concat(Object.values(templates).map((t) => ({ namespace: core.conceptNamespace(t.project), project: t.project, bundled: true })));
   }
   function refreshBases() {
-    bases = core.basesFor(project, baseCandidates());
+    candidates = baseCandidates();
+    bases = core.basesFor(project, candidates);
     ctx = core.withBases(project, bases);
     labelIndex = null;
   }
@@ -193,7 +196,7 @@
     if (HOST) hostAddress();
     persist();
     refreshBases();
-    issues = linter.lint(project, { bases });
+    issues = linter.lint(project, { bases, candidates });
     if (rerender) render();
     else { renderSidebar(); renderTitle(); }
   }
@@ -1574,7 +1577,7 @@
           lineSvg(s))),
       h("div", { style: { marginTop: "14px" } },
         h("h3", {}, "Rules"),
-        h("p", { class: "small" }, ruleCount ? `${ruleCount} allowed source → target pair(s). ` : "No rules: this relationship is not constrained by the SHACL shapes. ",
+        h("p", { class: "small" }, ruleCount ? `${ruleCount} allowed source → target pair(s). ` : "No rules of its own: the SHACL shapes hold it to those of the types above it, if any. ",
           h("a", { href: "#", onclick: (ev) => { ev.preventDefault(); ui.matrixRel = r.id; go("rules"); } }, "Edit in the matrix"))));
   }
 
@@ -1822,7 +1825,7 @@
     table.appendChild(tbody);
 
     return h("div", {},
-      pageHead("Relationship rules", "Which relationship may connect which source type to which target type. Each relationship with at least one rule gets SHACL shapes; one with none is left unconstrained. Click a cell to toggle it; with one relationship selected, click a row or column header to toggle the whole line."),
+      pageHead("Relationship rules", "Which relationship may connect which source type to which target type. Each relationship with at least one rule gets SHACL shapes; one with none gets none of its own, and is held to those of the types above it. Click a cell to toggle it; with one relationship selected, click a row or column header to toggle the whole line."),
       h("div", { class: "matrix-tools" },
         field("Relationship", relSel), field("Rows (sources)", catSel("matrixRowCat")), field("Columns (targets)", catSel("matrixColCat")),
         bases.length ? (() => {
@@ -1866,7 +1869,7 @@
         input.addEventListener("change", () => {
           history.undo.push(JSON.stringify(project)); history.redo = [];
           core.setRule(project, r.id, s, t, input.checked);
-          persist(); issues = linter.lint(project, { bases });
+          persist(); issues = linter.lint(project, { bases, candidates });
           const cell = document.querySelector(`.cell[data-s="${CSS.escape(s)}"][data-t="${CSS.escape(t)}"]`);
           if (cell) {
             const ls = project.relationships.filter((x) => core.ruleSet(project, x.id).has(core.pairKey(s, t))).map(relLetter);
@@ -3381,7 +3384,7 @@
     window.addEventListener("message", onHostMessage);
   }
   refreshBases();
-  issues = linter.lint(project, { bases });
+  issues = linter.lint(project, { bases, candidates });
   render();
   if (!HOST) openLinked();
   window.__studio = { get project() { return project; }, go, render };

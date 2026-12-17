@@ -155,7 +155,8 @@ Each release carries the page, the command line and the engine as packages, and 
     or viewpoints. The kernel bundles ArchiMate 3.2 and 4.0 and no other language a project extends today.
   - **How it is shown.** `core.withBases` adds a base's types to a copy of the project as outside concepts, named
     `prefix:id`, with their parents, definitions and categories. The page's trees, pages, pickers and relations read
-    that copy; the generator and the project file never see it, and the checks only compare references with it.
+    that copy; the generator and the project file never see it. The checks compare references with a base, and a
+    relationship type's rules with a base's rules when the studio carries it (SD-25).
   - **Read only.** A base type takes drops and makes subtypes; it is never dragged, renamed or deleted, and the
     project's types are not classified in a base's categories: they are shown in them through the base types they
     specialize.
@@ -275,6 +276,33 @@ Each release carries the page, the command line and the engine as packages, and 
     other change, is the first release through the workflow.
   - **0.3.0 is the first release under the new name.** Decision confirmed on 2026-12-15: it adds the host mode
     and renames the package.
+- **SD-25 A relationship type's rules stay within those above it, the project's or a base's (SReq 8.1, 12.8).**
+  Decision confirmed on 2026-12-17, after an agent's draft of an ArchiMate 4.0 extension showed that nothing
+  compared a relationship's rules with those of `am4:Composition`, its parent.
+  - **The rules above.** The nearest type above it that has rules: its parent, or, when the parent has none, the
+    parent's parent, through the project and into a base. ArchiMate 4.0's Composition has none of its own: its
+    published shapes give it Aggregation's, as they give the accesses Access's and DirectedAssociation
+    Association's. A type's shape applies to every subtype, the project's included, when the data is checked with
+    it and the ontologies. So a type with no rules of its own is held to those above it: the checks leave it out of
+    *Not constrained by any rule*, and the shapes document says so (SReq 3.4). Only the nearest is compared: one
+    that goes beyond its own is warned of itself, and fixing that brings out a subtype's pairs.
+  - **Within.** A pair is within those rules when one of theirs covers both its ends: each end is that pair's type
+    or a subtype of it, as `sh:class` reads them, and `arch:ModelConcept` covers every type, as ArchiMate 4.0's
+    junctions are paired with anything. A base writes its pairs in its own names (`Node|Node`), so the check reads
+    both sides as IRIs. The studio knows core's types (`arch:Stakeholder` under `arch:Element`, the core
+    relationships under `arch:QualifiedRelationship`), the project's, each base's, and those of the languages a
+    base extends in turn that the studio carries: cloudplatform's types stand on ArchiMate 4.0's in a project that
+    extends cloudplatform alone. An outside type the project declares with parents is known by them. A pair is not
+    counted when a supertype of a language the studio does not have might make it within; under ArchiMate 4.0,
+    whose junction pairs name `arch:ModelConcept`, such a pair is never counted. A type of a language it knows that
+    is not defined, a misspelt `am4:DataObjct`, is reported apart, and the pair is counted. Before, the check
+    compared a parent in the project only, name by name, and warned of a subtype's pair its parent's shape takes.
+  - **A base the studio carries.** ArchiMate 4.0's rules come with the studio's templates. A base loaded in the
+    browser, or a host's, keeps no rules (SD-18), so the page compares nothing with it there, while `la-studio lint`
+    does.
+  - **A warning that names one pair.** The documents are right either way, and a base's shape applies only where
+    its shapes are loaded. One finding for each relationship type: how many pairs are outside, one of them, and
+    whose rules they are, by the types' names.
 
 ## Open questions
 

@@ -34,6 +34,10 @@ node scripts/cli.js import onto.ttl shapes.ttl viewpoints.ttl -o project.studio.
 
 Installed from a release, the command is `la-studio` (*Installing*).
 
+An agent can start a project for you to fine-tune here: the skill of
+[linked-archi-metamodelling](https://github.com/linked-archi/linked-archi-metamodelling) drafts it, then checks
+and generates it with `la-studio`.
+
 ## What a Linked.Archi metamodel is
 
 A metamodel is the definition of a modeling language. In Linked.Archi it is not a single
@@ -90,8 +94,8 @@ the published Backstage, C4 and LeanIX manifests and shapes, and the manifest re
 - **Relationship rules**: a source × target matrix. Look at one relationship to toggle
   cells, rows or columns. Look at all of them to see the letters (as in the ArchiMate
   relationship tables) and pick from a popover. *Seed from domain/range* expands the
-  guidance to concrete types as a starting point. A relationship with no rules stays
-  unconstrained.
+  guidance to concrete types as a starting point. A relationship with no rules of its own
+  is held to those of the relationships above it, if any.
 - **Taxonomy**: the category tree with each category's members in it, a list of the types in
   no category yet, and a **grid** that crosses two dimensions, such as ArchiMate's domains and
   aspects, with each element type in its cell. A category names the element type it stands
@@ -109,9 +113,11 @@ the published Backstage, C4 and LeanIX manifests and shapes, and the manifest re
 - **Generated files**: every document, live, with syntax highlighting, plus download as
   a `.zip`.
 - **Checks**: undefined references, duplicate ids, invalid names, cycles, child
-  relationships allowing more than their parent, unknown shapes, line styles and line
-  ends, own shapes without an outline, proposal orders naming what is not a relationship
-  type, missing definitions and more. Each finding links to the item.
+  relationships allowing more than the relationships above them (ArchiMate 4.0's too, in
+  an extension of it, except in a host's page, whose base comes without its rules),
+  unknown shapes, line styles and line ends, own shapes without an
+  outline, proposal orders naming what is not a relationship type, missing definitions
+  and more. Each finding links to the item.
 
 Work is saved in the browser as you go (localStorage, per browser). Use **Save project**
 for the `.studio.json` file, which is the editable source to keep in version control,

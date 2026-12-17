@@ -13,7 +13,8 @@
 
   /**
    * `opts.bases`: the languages the project extends, as core.basesFor gives them. A reference into one of them must
-   * name a type it defines (SReq 12.5).
+   * name a type it defines (SReq 12.5), and a relationship's rules stay within a base's above it (SReq 12.8).
+   * `opts.candidates`: what core.basesFor chose them from, for the languages the bases extend in turn (SD-25).
    */
   /** "a relationship", "an element", "an attribute". */
   const aKind = (kind) => `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
@@ -122,6 +123,7 @@
 
     // ---- relationships
     const relById = new Map(project.relationships.map((r) => [r.id, r]));
+    const above = rulesAbove(project, (opts && opts.bases) || [], opts && opts.candidates);
     const predicates = new Map();
     for (const r of project.relationships) {
       checkId("relationships", r, "Relationship");
@@ -141,13 +143,9 @@
       if (st.line && !core.LINE_STYLES.includes(st.line)) add("error", "relationships", r.id, `${r.id}: line style "${st.line}" is not one of ${core.LINE_STYLES.join(", ")}.`);
       for (const end of ["source", "target"]) if (st[end] && !core.DECORATIONS.includes(st[end])) add("error", "relationships", r.id, `${r.id}: ${end} end "${st[end]}" is not one of ${core.DECORATIONS.join(", ")}.`);
       if (st.stroke && !/^#[0-9a-fA-F]{6}$/.test(st.stroke)) add("warning", "relationships", r.id, `${r.id}: colour "${st.stroke}" is not #rrggbb.`);
-      // Child rules should stay inside the parent's (an instance of the child is one of the parent).
-      const parent = relById.get(r.parent);
-      if (parent && (project.rules[parent.id] || []).length && (project.rules[r.id] || []).length) {
-        const allowed = new Set(project.rules[parent.id]);
-        const extra = project.rules[r.id].filter((k) => !allowed.has(k));
-        if (extra.length) add("warning", "rules", r.id, `${r.id} allows ${extra.length} pair(s) its parent ${parent.id} does not (e.g. ${extra[0].replace("|", " → ")}). The parent's shape also applies to ${r.id} when the ontology is loaded with the data.`);
-      }
+      // Child rules should stay inside those above it (an instance of the child is one of every type above it).
+      const outside = above.beyond(r);
+      if (outside) add("warning", "rules", r.id, outside);
     }
     for (const [pred, rels] of predicates) {
       if (rels.length < 2) continue;
@@ -227,7 +225,8 @@
       }
     }
     if (m.assets.shapes && project.relationships.length && !ruleCount) add("warning", "rules", "", "No relationship rules: the SHACL shapes will not constrain anything. Fill in the matrix, or seed it from the domain/range guidance.");
-    const unconstrained = project.relationships.filter((r) => !(project.rules[r.id] || []).length);
+    // A type with no rules of its own is held to those of the nearest type above it that has any (SD-25).
+    const unconstrained = project.relationships.filter((r) => !(project.rules[r.id] || []).length && !above.held(r));
     if (ruleCount && unconstrained.length) add("info", "rules", "", `Not constrained by any rule: ${unconstrained.map((r) => r.id).join(", ")}.`);
 
     // ---- taxonomy
@@ -336,6 +335,127 @@
       cur = byId.get(cur.parent);
     }
     return false;
+  }
+
+  const ARCH = core.STD_PREFIXES.arch;
+  const MODEL_CONCEPT = ARCH + "ModelConcept";
+  /** Core's model concepts with the type above each (core-onto), which a project or a base may name as parents. */
+  const CORE_SUPERS = [["Element", "ModelConcept"], ["QualifiedRelationship", "ModelConcept"], ["View", "ModelConcept"],
+    ["Stakeholder", "Element"], ["Association", "QualifiedRelationship"], ["DependsOn", "QualifiedRelationship"],
+    ["HasPart", "QualifiedRelationship"], ["Refines", "QualifiedRelationship"]];
+
+  /**
+   * The check of a relationship type's rules against those above it (SReq 8.1, 12.8, SD-25): `beyond(r)` says what it
+   * finds, or ""; `held(r)` whether a type above `r` has rules. The rules that apply are the nearest type's above it
+   * that has any, in the project, in a base, or in a language a base extends in turn. A base keeps its rules only
+   * when the studio carries it: one loaded in the browser, or a host's, has none, and nothing is compared. A pair is
+   * within them when one of theirs covers both its ends, each that pair's type or a subtype of it, as sh:class reads
+   * them. A base writes its pairs in its own names (`Node|Node`), and the project in its own (`Cluster`, `am4:Node`),
+   * so both are read as IRIs. A pair is not counted when a supertype of a language the studio does not have might
+   * make it within: such a supertype is never one of the project's own. A type of core, of the project or of a base
+   * that is not defined is no such supertype: lint reports it apart, and the pair is counted.
+   */
+  function rulesAbove(project, bases, candidates) {
+    /** The IRI of a name as a project writes it: an id in `local`, a CURIE in its prefix's namespace; null if unknown. */
+    const reader = (prefixes, local) => (ref) => {
+      if (typeof ref !== "string" || !ref) return null;
+      if (/^https?:\/\//.test(ref)) return ref;
+      if (!core.isCurie(ref)) return local + ref;
+      const namespace = prefixes[ref.slice(0, ref.indexOf(":"))];
+      return namespace ? namespace + ref.slice(ref.indexOf(":") + 1) : null;
+    };
+    /** The names in a list a hand-edited file may hold as something else. */
+    const names = (x) => (Array.isArray(x) ? x.filter((y) => typeof y === "string" && y) : []);
+    const own = core.conceptNamespace(project);
+    const iri = reader(core.namespaces(project), own);
+    const supers = new Map(CORE_SUPERS.map(([type, parent]) => [ARCH + type, [ARCH + parent]]));
+    const note = (type, parents) => { if (type) supers.set(type, (supers.get(type) || []).concat(parents)); };
+    const known = [ARCH, own];
+    const holders = new Map();
+    /** A language's types and rules, the project's own or a base's. */
+    const read = (p, iriOf, base, name) => {
+      for (const e of p.elements || []) note(iriOf(e.id), names(e.parents).length ? names(e.parents).map(iriOf) : [iriOf(core.ELEMENT_ROOT)]);
+      for (const r of p.relationships || []) {
+        note(iriOf(r.id), [iriOf(typeof r.parent === "string" && r.parent ? r.parent : core.RELATIONSHIP_ROOT)]);
+        const keys = names((p.rules || {})[r.id]);
+        if (keys.length && iriOf(r.id)) holders.set(iriOf(r.id), { keys, iriOf, base, name: name(r.id) });
+      }
+    };
+    read(project, iri, null, (id) => id);
+    // An outside type the project declares with its parents; the importer declares some with none, which say nothing.
+    for (const x of project.externalConcepts || []) if (names(x.parents).length) note(iri(x.ref), names(x.parents).map(iri));
+    // Each base, then the languages it extends in turn that the studio has too: cloudplatform's types stand on
+    // ArchiMate 4.0's also in a project that extends cloudplatform alone.
+    const queue = bases.slice();
+    const done = new Set([own]);
+    while (queue.length) {
+      const b = queue.shift();
+      if (!b || !b.project || done.has(b.namespace)) continue;
+      done.add(b.namespace);
+      known.push(b.namespace);
+      const prefixes = b.project.meta ? core.namespaces(b.project) : core.STD_PREFIXES;
+      read(b.project, reader(prefixes, b.namespace), b, (id) => `${b.prefix}:${id}`);
+      if (candidates && b.project.meta) queue.push(...core.basesFor(b.project, candidates));
+    }
+
+    const ups = new Map();
+    /** Every type `type` is or specializes, and whether some of them are of a language the studio does not have. */
+    const up = (type) => {
+      if (!type) return null;
+      if (ups.has(type)) return ups.get(type);
+      const types = new Set([MODEL_CONCEPT]);
+      let open = false;
+      const queue = [type];
+      while (queue.length) {
+        const x = queue.shift();
+        if (!x) { open = true; continue; }
+        if (types.has(x)) continue;
+        types.add(x);
+        if (supers.has(x)) queue.push(...supers.get(x));
+        else if (!known.some((namespace) => x.startsWith(namespace))) open = true;
+      }
+      ups.set(type, { types, open });
+      return ups.get(type);
+    };
+    /** Whether an end may be of `type`: it is, or a supertype not known may be. */
+    const may = (end, type) => end.types.has(type) || (end.open && !type.startsWith(own));
+    /** The nearest type above `r` with rules: { at, holder }, or null. */
+    const nearest = (r) => {
+      if (typeof r.parent !== "string" || !r.parent) return null;
+      const seen = new Set([iri(r.id)]);
+      let at = iri(r.parent);
+      while (at && !seen.has(at) && !holders.has(at)) {
+        seen.add(at);
+        at = (supers.get(at) || [])[0];
+      }
+      return at && !seen.has(at) ? { at, holder: holders.get(at) } : null;
+    };
+
+    const beyond = (r) => {
+      const keys = names(project.rules[r.id]);
+      const found = keys.length ? nearest(r) : null;
+      if (!found) return "";
+      const { at, holder } = found;
+      if (!holder.pairs) {
+        holder.list = holder.keys.map((key) => core.splitPair(key).map(holder.iriOf)).filter(([s, t]) => s && t);
+        holder.pairs = new Set(holder.list.map(([s, t]) => s + " " + t));
+      }
+      const extra = keys.filter((key) => {
+        const [s, t] = core.splitPair(key).map((x) => up(iri(x)));
+        if (!s || !t) return false;
+        for (const x of s.types) for (const y of t.types) if (holder.pairs.has(x + " " + y)) return false;
+        return !((s.open || t.open) && holder.list.some(([x, y]) => may(s, x) && may(t, y)));
+      });
+      if (!extra.length) return "";
+      const example = extra.sort()[0].replace("|", " → ");
+      const shape = holder.base ? `${holder.base.title}'s shape for ${holder.name}` : `${holder.name}'s shape`;
+      const when = holder.base ? `when ${holder.base.title}'s shapes and the ontologies are loaded with the data` : "when the ontology is loaded with the data";
+      if (at === iri(r.parent)) {
+        return `${r.id} allows ${extra.length} pair(s) its parent ${r.parent} does not (e.g. ${example}). ${holder.base ? shape : "The parent's shape"} also applies to ${r.id} ${when}.`;
+      }
+      return `${r.id} allows ${extra.length} pair(s) ${holder.name} does not (e.g. ${example}). Its parent ${r.parent} has no rules of its own, so ${shape} applies to it and to ${r.id} ${when}.`;
+    };
+    return { beyond, held: (r) => !!nearest(r) };
   }
 
   return { lint };

@@ -24,7 +24,7 @@ const templates = require("../templates/templates.js");
 /** The checks, with the languages the project extends that the studio bundles (SReq 12.5). */
 function lint(project) {
   const bundled = Object.values(templates).map((t) => ({ namespace: core.conceptNamespace(t.project), project: t.project, bundled: true }));
-  return lintProject(project, { bases: core.basesFor(project, bundled) });
+  return lintProject(project, { bases: core.basesFor(project, bundled), candidates: bundled });
 }
 
 /** The comment at the top of this file, from its first line to its end. */

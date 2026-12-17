@@ -4,6 +4,35 @@
 
 ---
 
+## Rules within those above — 2026-12-17 (SReq 8.1, 12.8, SD-25)
+
+A relationship type's rules are compared with those of the nearest type above it that has rules, in the project or
+in a base the studio carries, with subtypes counted. Decision confirmed on 2026-12-17. The work is in
+`.agents/tasks/agent-round-trip/`.
+
+- [x] `lint.js`: `rulesAbove` reads the project's types and rules, and each base's, as IRIs, and finds the nearest
+  type above a relationship type that has rules; a warning says how many of its pairs are outside them, names one,
+  and says whose rules they are and when their shape applies (SD-25)
+- [x] Tests (`studio.test.js`), both failing on the code before: in the project, a subtype's pair its parent's shape
+  takes is not warned of, one outside is, and a parent with no rules passes on its own parent's (SReq 8.1); under
+  `am4:Composition`, through a type of the project with no rules, under `am4:ReadAccess` and `am4:Serving`, with
+  junctions, and with a type of a language the studio does not have; nothing without the base (SReq 12.8)
+- [x] SReq 8.1 and 12.8, SD-18 and SD-25, the README's *Checks*, and *Known limitations* below
+- [x] A review on 2026-12-17, each finding tried by a second agent, confirmed and fixed: core's types and the
+  languages a base extends in turn were unknown, and so was a misspelt type of ArchiMate 4.0, so their pairs went
+  uncounted; a string where a list belongs stopped the checks; the README did not say that a host's page compares
+  nothing; *Not constrained by any rule* named types held to the rules above them, as SReq 3.4 and the shapes
+  document's description said (both reworded); nothing tested an outside type with parents. A further test fails
+  without each of these fixes, the six undone one at a time. Refuted: an abstract end (its own instances fail the
+  parent's shape), the nearest type with rules compared alone (SD-25 now says why), and a project whose shapes
+  are switched off. The generator's shapes over direct predicates, found by the
+  same review, are under *Known limitations*
+- [x] Checked after the review's fixes: `npm test` (58), the Python tests (13), `npm run test:kernel` (33), the
+  page's checks (25); the templates lint as before, but for ArchiMate 4.0's *Not constrained by any rule*, which no
+  longer names Composition, DirectedAssociation and the three accesses, held to their parents' rules; an extension
+  of ArchiMate 4.0 with pairs reversed under `am4:Composition` and `am4:Access` gets one warning for each, through
+  `la-studio lint`
+
 ## Release 0.3.1 — 2026-12-16
 
 The first release through `release.yml`'s job `npm` (*npm from the release workflow*, below), with no other change
@@ -449,9 +478,23 @@ on a relationship's ends, then with ArchiMate's order of proposal from internal 
 - **`templates/templates.js` is 362 KB**, most of it ArchiMate 4.0's 5,932 rules, and the page loads it at start.
 - **la-gram takes one uploaded file at a time.** A set that is not yet published is uploaded document by document,
   the manifest last (README, *Using the result in la-gram*).
+- **A base's rules are compared only when the studio carries the base** (SD-25). A base loaded in the browser, or a
+  host's, keeps no rules (SD-18), so the page compares a relationship type's rules with none of its.
+- **The shapes over direct predicates do not count subtypes** (SReq 3.2). Each source type's node shape names the
+  predicates of its own rules and gives every other predicate `sh:maxCount 0`; as it targets its class, it binds
+  every subtype too, so a direct triple a subtype's rules allow, or one between ArchiMate 4.0 types under the
+  `arch:ModelConcept` shape of its junction pairs, is rejected while the qualified link passes. Found on
+  2026-12-17; to decide as a change of its own, with a test of direct triples.
 
 ## Change log
 
+- **2026-12-17. Rules within those above (SReq 8.1, 12.8, SD-25).** A relationship type's rules are compared with
+  those of the nearest type above it that has rules, in the project or in a base the studio carries, such as
+  `am4:Composition`, which takes Aggregation's; a pair is within them when a subtype of theirs, as `sh:class` reads
+  them. The check compared a parent in the project only, name by name, before. It knows core's types and the
+  languages a base extends in turn, counts a type of those that is not defined, and leaves a type held to rules above
+  it out of *Not constrained by any rule*; SReq 3.4 and the shapes document's description say so. *js/lint.js,
+  js/generator.js, js/app.js, scripts/cli.js, packages/engine/index.cts, tests/studio.test.js, README.md*
 - **2026-12-16. npm from the release workflow (SReq 10.5, 10.6, SD-24).** A release stages its npm package on npm
   as `@linked.archi/metamodel-studio`, by trusted publishing with provenance, as the kernel's workflow does; the
   reviewer of the environment `npm` approves the run, and a maintainer the staged version on npm. 0.3.0 was

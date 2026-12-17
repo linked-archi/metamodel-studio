@@ -315,6 +315,24 @@ test("checks catch unknown notation values, empty own shapes and wrong proposal 
   assert.match(lint(p).filter((i) => i.level === "warning").map((i) => i.message).join("\n"), /2 proposal orders apply to every pair/);
 });
 
+/** The checks' warnings that a relationship type's rules go beyond those above it (SD-25), as "Id: message". */
+const beyond = (p, bases, candidates) => lint(p, { bases: bases || [], candidates })
+  .filter((i) => i.level === "warning" && i.tab === "rules" && / allows \d+ pair\(s\) /.test(i.message)).map((i) => `${i.id}: ${i.message}`);
+
+test("checks compare a relationship's rules with those above it in the project, subtypes counted (SReq 8.1, SD-25)", () => {
+  const p = project("cloudplatform");
+  // Usage's shape takes Microservice → MessageQueue: their types specialize Workload and PlatformResource.
+  p.rules.Usage = ["Workload|PlatformResource"];
+  assert.deepEqual(beyond(p), []);
+  p.rules.Publication = ["Microservice|MessageQueue", "Cluster|Microservice"];
+  assert.deepEqual(beyond(p), ["Publication: Publication allows 1 pair(s) its parent Usage does not (e.g. Cluster → Microservice). The parent's shape also applies to Publication when the ontology is loaded with the data."]);
+  // A parent with no rules of its own takes those above it.
+  delete p.rules.Publication;
+  p.relationships.push({ id: "Alerting", parent: "Publication" });
+  p.rules.Alerting = ["Function|Database", "Cluster|Function"];
+  assert.deepEqual(beyond(core.normalize(p)), ["Alerting: Alerting allows 1 pair(s) Usage does not (e.g. Cluster → Function). Its parent Publication has no rules of its own, so Usage's shape applies to it and to Alerting when the ontology is loaded with the data."]);
+});
+
 test("cloudplatform template passes every check", () => {
   assert.deepEqual(lint(templates.cloudplatform.project).filter((i) => i.level === "error"), []);
 });
@@ -594,6 +612,80 @@ test("checks say when a reference into a language the project extends names noth
   assert.match(warnings, /Parent of Cluster "am4:Kubernetes" is not a type of ArchiMate 4\.0/);
   assert.match(warnings, /Parent of Usage "am4:Node" is an element of ArchiMate 4\.0/);
   assert.doesNotMatch(lint(p).map((i) => i.message).join("\n"), /am4:Kubernetes/, "without the base, nothing to compare with");
+});
+
+test("checks compare a relationship's rules with those of a base's type above it, subtypes counted (SReq 12.8, SD-25)", () => {
+  const p = project("cloudplatform");
+  const add = (id, parent, rules) => { p.relationships.push({ id, parent }); if (rules) p.rules[id] = rules; };
+  // ArchiMate 4.0's Composition has no rules of its own: its shapes give it Aggregation's, and its accesses Access's.
+  // Within them: Cluster → Cluster and am4:Node → Database through Node → Node, the junctions through arch:ModelConcept.
+  add("Hosting", "am4:Composition", ["Cluster|Cluster", "am4:Node|Database", "Microservice|am4:AndJunction", "am4:OrJunction|Cluster", "Cluster|Microservice"]);
+  add("Housing", "am4:Composition");
+  add("Racking", "Housing", ["Microservice|Cluster"]);
+  add("Reading", "am4:ReadAccess", ["Microservice|am4:DataObject", "am4:DataObject|Microservice"]);
+  add("Serves", "am4:Serving", ["Cluster|Microservice", "am4:DataObject|Function"]);
+  // Of a language the studio does not have, nothing is known: a pair naming one of its types is not counted.
+  p.meta.imports.push({ prefix: "ext", namespace: "https://example.org/ext#" });
+  add("Linking", "am4:Composition", ["ext:Thing|Cluster"]);
+  const q = core.normalize(p);
+  const shapes = "when ArchiMate 4.0's shapes and the ontologies are loaded with the data.";
+  assert.deepEqual(beyond(q, core.basesFor(q, bundled())), [
+    `Hosting: Hosting allows 1 pair(s) am4:Aggregation does not (e.g. Cluster → Microservice). Its parent am4:Composition has no rules of its own, so ArchiMate 4.0's shape for am4:Aggregation applies to it and to Hosting ${shapes}`,
+    `Racking: Racking allows 1 pair(s) am4:Aggregation does not (e.g. Microservice → Cluster). Its parent Housing has no rules of its own, so ArchiMate 4.0's shape for am4:Aggregation applies to it and to Racking ${shapes}`,
+    `Reading: Reading allows 1 pair(s) am4:Access does not (e.g. am4:DataObject → Microservice). Its parent am4:ReadAccess has no rules of its own, so ArchiMate 4.0's shape for am4:Access applies to it and to Reading ${shapes}`,
+    `Serves: Serves allows 1 pair(s) its parent am4:Serving does not (e.g. am4:DataObject → Function). ArchiMate 4.0's shape for am4:Serving also applies to Serves ${shapes}`,
+  ]);
+  assert.deepEqual(beyond(q), [], "without the base, nothing to compare with");
+});
+
+test("checks know core's types, a base's own base and the types a project declares, and count a type not defined (SReq 12.8, SD-25)", () => {
+  const candidates = bundled();
+  const p = project("cloudplatform");
+  const add = (id, parent, rules) => { p.relationships.push({ id, parent }); if (rules) p.rules[id] = rules; };
+  // A kind of core's arch:Stakeholder: core's types are known, so it is no type of a language the studio lacks.
+  p.elements.push({ id: "Steward", parents: ["arch:Stakeholder"] });
+  add("Holding", "am4:Composition", ["Steward|Cluster"]);
+  // And core's hierarchy: a kind of arch:Stakeholder is a kind of arch:Element, within a rule that names it.
+  add("Watching", "", ["arch:Element|Cluster"]);
+  add("Minding", "Watching", ["Steward|Cluster"]);
+  // An outside type the project declares is known by the parents it declares.
+  p.meta.imports.push({ prefix: "ext", namespace: "https://example.org/ext#" });
+  p.externalConcepts.push({ ref: "ext:Gateway", kind: "element", parents: ["am4:Node"] });
+  add("Gating", "am4:Composition", ["ext:Gateway|Microservice"]);
+  // A misspelt type of ArchiMate 4.0, which lint reports apart, leaves the pair counted.
+  p.elements.push({ id: "Store", parents: ["am4:DataObjct"] });
+  add("Keeping", "am4:Composition", ["Store|Cluster"]);
+  // With no rules of its own, a type under one that has some is constrained by them; one with nothing above is not.
+  add("Housing", "am4:Composition");
+  add("Loose", "");
+  const q = core.normalize(p);
+  const bases = core.basesFor(q, candidates);
+  assert.deepEqual(beyond(q, bases).map((x) => x.slice(0, x.indexOf(":"))), ["Holding", "Gating", "Keeping"]);
+  const unconstrained = (bs) => lint(q, { bases: bs }).filter((i) => i.message.startsWith("Not constrained")).map((i) => i.message);
+  assert.deepEqual(unconstrained(bases), ["Not constrained by any rule: Loose."]);
+  assert.deepEqual(unconstrained([]), ["Not constrained by any rule: Housing, Loose."], "without the base, nothing is known above Housing");
+
+  // A project that extends cloudplatform alone: its types stand on ArchiMate 4.0's, which the studio has too.
+  const r = core.emptyProject();
+  Object.assign(r.meta, { name: "Polling", slug: "polling", prefix: "pl", baseIri: "https://meta.example.org/polling/" });
+  r.meta.imports = [{ prefix: "cp", namespace: core.conceptNamespace(templates.cloudplatform.project) }];
+  r.relationships.push({ id: "Polling", parent: "cp:Usage" });
+  r.rules.Polling = ["cp:Cluster|cp:Microservice"];
+  const n = core.normalize(r);
+  const cp = core.basesFor(n, candidates);
+  assert.deepEqual(cp.map((b) => b.prefix), ["cp"]);
+  assert.deepEqual(beyond(n, cp, candidates), ["Polling: Polling allows 1 pair(s) its parent cp:Usage does not (e.g. cp:Cluster → cp:Microservice). Cloud Platform's shape for cp:Usage also applies to Polling when Cloud Platform's shapes and the ontologies are loaded with the data."]);
+  assert.deepEqual(beyond(n, cp), [], "without the candidates, ArchiMate 4.0's types are not known: nothing is counted");
+
+  // A hand-edited file with a string where a list belongs, which normalize leaves as it is: the checks go on.
+  const raw = JSON.parse(JSON.stringify(templates.cloudplatform.project));
+  raw.relationships.push({ id: "Polling", parent: "Publication" });
+  const odd = core.normalize(raw);
+  odd.elements.find((e) => e.id === "Database").parents = "PlatformResource";
+  odd.rules.Usage = "Workload|PlatformResource";
+  odd.externalConcepts.push({ ref: "am4:Device", kind: "element", parents: "am4:Node" });
+  odd.rules.Polling = "Cluster|Microservice";
+  assert.ok(Array.isArray(lint(odd, { bases: core.basesFor(odd, candidates), candidates })));
 });
 
 const archimatePin = {

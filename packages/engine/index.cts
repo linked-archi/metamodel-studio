@@ -150,5 +150,5 @@ export const importer = require('./js/importer.js') as {
 };
 
 export const lint = require('./js/lint.js') as {
-  lint(project: StudioProject, options?: {bases?: readonly ResolvedBase[]}): StudioFinding[];
+  lint(project: StudioProject, options?: {bases?: readonly ResolvedBase[]; candidates?: readonly BaseCandidate[]}): StudioFinding[];
 };

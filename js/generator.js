@@ -310,7 +310,8 @@
    * relationship resource; source/target pairs as an sh:or of sh:and), and one per
    * source element type (targets the element; constrains its direct predicates). This is
    * the layout of the published ArchiMate shapes (e.g. amsh:AggregationShape and
-   * amsh:BusinessRoleRelShape). A relationship with no rules is left unconstrained.
+   * amsh:BusinessRoleRelShape). A relationship with no rules gets no shape of its own; those of the types above it
+   * still apply to it (SReq 3.4, SD-25).
    */
   function buildShapes(project) {
     const m = project.meta;
@@ -323,7 +324,7 @@
       imports: [doc.ref("arch:"), doc.ref(`${P}:`)],
       nsUri: ns[SH],
       nsPrefix: SH,
-      description: `Which relationship may connect which element types in ${m.title}. A relationship type with no rules is not constrained.`,
+      description: `Which relationship may connect which element types in ${m.title}. A relationship type with no rules of its own is held to those of the types above it, if any have rules.`,
     });
 
     const constrained = project.relationships.filter((r) => (project.rules[r.id] || []).length);
