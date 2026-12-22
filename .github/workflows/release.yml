@@ -2,7 +2,7 @@
 #
 # Builds both packages at the tag's version and attaches them to a GitHub release: the npm package (the la-studio
 # command, the engine for Node, and the page) and the page as a zip. Then the demo site, with the same two files
-# (design.md, SD-19). And the same npm package staged on npm as @linked.archi/metamodel-studio, by trusted
+# (SD-19). And the same npm package staged on npm as @linked.archi/metamodel-studio, by trusted
 # publishing with provenance (SD-24; the README's "The studio's package on npm").
 name: Release
 

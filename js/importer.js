@@ -263,7 +263,7 @@
   /**
    * Import documents and generate them again (SD-23): what importTurtle() gives, the generated Turtle documents as
    * `files`, and whether they state exactly what the documents did. When `same` is false, editing the project and
-   * generating it would drop the `missing` statements, which the project cannot hold (tasks.md, Known limitations),
+   * generating it would drop the `missing` statements, which the project cannot hold (README, Starting points),
    * or write the `extra` ones.
    */
   function roundTrip(documents, options) {

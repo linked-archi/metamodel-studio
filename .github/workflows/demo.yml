@@ -1,5 +1,5 @@
 # The demo on GitHub Pages: the studio, which opens with the Cloud Platform example, and under packages/ the npm
-# package and the page's zip with a page saying how to install them (design.md, SD-19). Run by each release, at its
+# package and the page's zip with a page saying how to install them (SD-19). Run by each release, at its
 # version, and by hand from the Actions tab, as a development build of the branch chosen.
 #
 # Needs, once: Settings → Pages → Source: GitHub Actions; and, since a release deploys it from its tag,

@@ -246,7 +246,7 @@ class TestRoundTrip(StudioTestCase):
                 b = rdflib.Graph().parse(second / path.name)
                 self.assertTrue(rdf_compare.isomorphic(a, b), path.name)
 
-    # What the project model does not hold yet (tasks.md, Known limitations): source attribution on the classes.
+    # What the project model does not hold yet (README, Starting points): source attribution on the classes.
     NOT_HELD = {
         "http://www.w3.org/2000/01/rdf-schema#seeAlso",
         "http://purl.org/dc/terms/source",

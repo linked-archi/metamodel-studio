@@ -149,7 +149,7 @@ test("la-studio serve serves the page, and nothing outside its folder (SReq 10.5
     // Files beside the page, for importing by URL.
     assert.match((await get(port, "/fixtures/archimate4/archimate4-onto.ttl")).type, /^text\/turtle/);
     assert.equal((await get(port, "/js")).location, "/js/");
-    for (const p of ["/js/", "/.git/config", "/node_modules/vitest/package.json", "/.agents/conventions.md"]) {
+    for (const p of ["/js/", "/.git/config", "/node_modules/vitest/package.json", "/.github/workflows/ci.yml"]) {
       assert.equal((await get(port, p)).status, 404, p);
     }
     assert.equal((await get(port, "/", "POST")).status, 405);

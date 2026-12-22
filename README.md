@@ -336,7 +336,7 @@ package of its own.
 | `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked.archi/kernel`), `ui/` (the page in a browser) |
 | `vendor/n3.min.js` | [N3.js](https://github.com/rdfjs/N3.js) 2.13.12, its browser bundle, MIT (`vendor/N3-LICENSE.md`) |
 | `.github/workflows/` | CI, releases and the demo (*Releases and the demo*) |
-| `.agents/` | Conventions, specification and plan, for people and coding agents (`AGENTS.md`) |
+| `AGENTS.md` | Principles, code conventions and the checklist for finishing a change, for people and coding agents |
 
 ## Development
 

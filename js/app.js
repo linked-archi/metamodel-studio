@@ -1314,7 +1314,7 @@
 
   /**
    * A preview of an element's figure. An own shape the studio builds in is drawn as itself; another is drawn as
-   * its fallback (tasks.md, Known limitations).
+   * its fallback.
    */
   function shapeSvg(n, w, hgt, label) {
     const ns = "http://www.w3.org/2000/svg";
