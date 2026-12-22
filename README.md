@@ -181,8 +181,13 @@ relationship tables and the source attribution on classes and categories.
 
 la-gram loads a published set by its metamodel IRI, for example
 `https://meta.example.org/cloudplatform/metamodel#CloudPlatform`. Before the set is
-published, upload its documents with *Metamodels › Upload metamodel or asset file…*,
-one at a time: every other document first, the manifest last.
+published, upload the folder that holds its documents: the folder `la-studio generate`
+wrote, or the folder inside the `.zip` that *Export asset set* downloads, once unzipped.
+In la-gram, choose *Metamodels › Upload metamodel or asset files…*, then
+*Choose folder…*, and choose that folder. la-gram reads every document in the folder
+before it loads any, so their order does not matter. It keeps the upload in your
+browser, and the *Metamodels* menu lists the metamodel under *Uploaded*
+([la-gram's guide](https://app.linked.archi/la-gram/docs/guide/metamodels/#upload)).
 
 The kernel checks (`npm run test:kernel`) load every generated set the way la-gram does,
 through `@linked.archi/kernel`, and compare what it reads with the project: the shapes,
