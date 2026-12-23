@@ -48,7 +48,7 @@ export type StudioHostProblemKind =
   | 'address' // the address is not an http(s) IRI ending in `/`, or the documents are not under it
   | 'base' // no base, or no manifest with its version and the ontology it names
   | 'documents' // a document does not parse, or does not import
-  | 'lossy' // importing the revision and generating it again would not state what it does
+  | 'lossy' // importing the revision and generating it again would not state what it does, the studio's own descriptions aside
   | 'waiting' // asked for files before anything was opened
   // Handing the files over
   | 'extension' // the file slug, a new extension's name in its address, is not 1 to 63 of a-z, 0-9 and -

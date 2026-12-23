@@ -802,6 +802,21 @@
     ].join("\n");
   }
 
+  // ---------------------------------------------------------------- the studio's own descriptions
+
+  /**
+   * Returns the IRIs of the resources whose dct:description the studio writes in its own words: the viewpoint
+   * catalog, the metamodel, and the head of every document but the ontology, whose description is the project's own.
+   * A release may word these descriptions differently from an earlier one, so a round trip does not compare them
+   * (SD-26).
+   */
+  function ownDescriptions(project) {
+    const m = project.meta;
+    const ns = core.namespaces(project);
+    const at = (suffix) => ns[m.prefix + suffix];
+    return [at("sh"), at("tax"), at("vp"), at("not"), at("mm"), `${at("vp")}ViewpointCatalog`, `${at("mm")}${m.name}`];
+  }
+
   // ---------------------------------------------------------------- entry point
 
   /** project -> [{name, content, kind}] in publication order. */
@@ -826,6 +841,6 @@
 
   return {
     generate, buildOntology, buildShapes, buildTaxonomy, buildViewpoints, buildNotation,
-    buildManifest, buildReadme, TurtleDoc,
+    buildManifest, buildReadme, ownDescriptions, TurtleDoc,
   };
 });

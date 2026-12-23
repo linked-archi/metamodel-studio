@@ -845,6 +845,49 @@ test("the published ArchiMate 4.0 is not generated again as it was: import drops
   assert.ok(rt.missing.examples.length > 0 && rt.missing.examples.length <= 20);
 });
 
+/**
+ * The Turtle documents of a set that an earlier release of the studio wrote, as a host's page stored them: Cloud
+ * Platform at <ADDRESS>operations/1.0/, version 1.0.0. They are kept as that release wrote them, never generated again.
+ */
+function writtenBy(release) {
+  const dir = path.join(__dirname, "fixtures", `written-by-${release}`);
+  return fs.readdirSync(dir).sort().map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), "utf8") }));
+}
+
+test("a set that release 0.3.1 wrote round-trips, with this release's wording of the shapes document's description (SD-26)", () => {
+  const docs = writtenBy("0.3.1");
+  const rt = importer.roundTrip(docs);
+  assert.equal(rt.same, true, rt.missing.examples.concat(rt.extra.examples).join("\n"));
+  assert.equal(rt.reworded.count, 1);
+  assert.match(rt.reworded.examples[0], /\/operations\/1\.0\/shapes#> dct:description ".*A relationship type with no rules is not constrained\."@en$/);
+  // Statement by statement, the documents generated again differ from the set in that description only.
+  const all = importer.compareDocuments(docs, rt.files.map((f) => ({ name: f.name, text: f.content })));
+  assert.deepEqual([all.missing.count, all.extra.count], [1, 1]);
+  assert.match(all.extra.examples[0], /\/operations\/1\.0\/shapes#> dct:description /);
+});
+
+test("a round trip leaves out only the descriptions the studio writes in its own words (SD-26)", () => {
+  const made = turtle(operations());
+  const again = importer.roundTrip(made).files.map((f) => f.content);
+  // Another release's wording of every description but the ontology's, which is the project's own.
+  const reworded = made.map((d) => (d.name.endsWith("-onto.ttl") ? d : { name: d.name, text: d.text.replace(/(dct:description\s+)"/g, '$1"In other words: ') }));
+  const rt = importer.roundTrip(reworded);
+  assert.equal(rt.same, true, rt.missing.examples.concat(rt.extra.examples).join("\n"));
+  assert.equal(rt.reworded.count, 7, rt.reworded.examples.join("\n"));
+  assert.deepEqual(rt.files.map((f) => f.content), again);
+
+  // The studio's other statements about the same documents are compared, as is a description it does not write.
+  const retitled = made.map((d) => (d.name.endsWith("-shapes.ttl") ? { name: d.name, text: d.text.replace(/(dct:title\s+)"/, '$1"Renamed ') } : d));
+  const titled = importer.roundTrip(retitled);
+  assert.deepEqual([titled.same, titled.missing.count, titled.reworded.count], [false, 1, 0]);
+  const described = made.map((d) => (d.name.endsWith("-onto.ttl")
+    ? { name: d.name, text: `${d.text}\n<${ADDRESS}operations/1.0/onto#Workload> <http://purl.org/dc/terms/description> "Kept by its author."@en .\n` }
+    : d));
+  const kept = importer.roundTrip(described);
+  assert.deepEqual([kept.same, kept.missing.count, kept.reworded.count], [false, 1, 0]);
+  assert.match(kept.missing.examples[0], /Kept by its author/);
+});
+
 test("a set's terms, as a revision keeps them: types, fields, viewpoints and concepts under its address (SD-23)", () => {
   const p = operations();
   p.forms = { groups: [], nodes: [{ id: "Workload", targetClasses: ["Workload"], fields: [{ path: `${ADDRESS}operations/1.0/onto#owner`, datatype: "xsd:string" }] }] };

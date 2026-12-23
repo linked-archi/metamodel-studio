@@ -3054,14 +3054,17 @@
       return refuse("address", `${which}'s documents are not under ${address}<extension>/<language version>/.`);
     }
     const draftDocs = hostDocuments(data.draft);
-    // The platform takes a document's bytes under its version IRI. Import orders a project's parts by IRI, so a set
-    // the studio wrote in the order its author made them is generated again in another order, unchanged but for that.
+    // The platform takes a document's bytes under its version IRI. Generating a revision again can change its bytes
+    // while the project stays as it was. Import orders a project's parts by IRI, so a set the studio wrote in the order
+    // its author made them comes back in another order. A set an earlier release wrote comes back with this release's
+    // wording of the studio's own descriptions (SD-26).
     const texts = revisionDocs.map((d) => d.text).sort();
     const again = stored.files.map((f) => f.content).sort();
+    const rewritten = !draftDocs.length && !(again.length === texts.length && again.every((t, i) => t === texts[i]));
     host.revision = {
       number, baseIri: p.meta.baseIri, name: p.meta.name, languageVersion: p.meta.languageVersion, version: p.meta.version,
       texts, terms: importer.setTerms(revisionDocs, p.meta.baseIri),
-      reordered: !draftDocs.length && !(again.length === texts.length && again.every((t, i) => t === texts[i])),
+      rewritten: rewritten ? (stored.reworded.count ? "descriptions" : "order") : null,
     };
     let start = p;
     if (draftDocs.length) {
@@ -3098,9 +3101,13 @@
       const texts = files.map((f) => f.content).sort();
       if (texts.length === rev.texts.length && texts.every((t, i) => t === rev.texts[i])) problem("unchanged", `Nothing has changed since ${which}.`);
       else if (m.version === rev.version) {
-        problem("version", rev.reordered && JSON.stringify(project) === host.opened
-          ? `The studio writes these documents in another order than ${which} has them, so they need a version other than ${rev.version}.`
-          : `The documents changed, so they need a version other than ${rev.version}, which ${which} published.`, { version: rev.version, next: nextVersion(rev.version) });
+        const opened = JSON.stringify(project) === host.opened;
+        const message = opened && rev.rewritten === "descriptions"
+          ? `The studio words its own descriptions of these documents differently from ${which}, so they need a version other than ${rev.version}.`
+          : opened && rev.rewritten === "order"
+            ? `The studio writes these documents in another order than ${which} has them, so they need a version other than ${rev.version}.`
+            : `The documents changed, so they need a version other than ${rev.version}, which ${which} published.`;
+        problem("version", message, { version: rev.version, next: nextVersion(rev.version) });
       }
       const now = importer.setTerms(files.map((f) => ({ name: f.name, text: f.content })), rev.baseIri);
       const lost = Object.entries(rev.terms).filter(([iri, kinds]) => !now[iri] || kinds.some((k) => !now[iri].includes(k)))

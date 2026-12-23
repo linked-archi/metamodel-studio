@@ -145,6 +145,11 @@ export const importer = require('./js/importer.js') as {
     report: string[];
     identity: BasePin | null;
     files: StudioDocument[];
+    /**
+     * The descriptions the studio writes in its own words that generating replaces, as the documents have them. The
+     * comparison leaves them out, because another release may word them differently (SD-26).
+     */
+    reworded: StudioDifference;
   };
   setTerms(documents: readonly StudioInputDocument[], namespace: string): Record<string, StudioTermKind[]>;
 };

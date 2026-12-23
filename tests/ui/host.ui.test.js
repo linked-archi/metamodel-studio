@@ -220,6 +220,26 @@ test("a revision the studio wrote on its own needs a new version once, for the o
   await clean(host);
 });
 
+test("a revision an earlier release wrote opens, and takes the studio's own descriptions under a new version (SReq 14.5, 14.6)", async (t) => {
+  const host = await hostPage(t);
+  if (!host) return;
+  // Stored as release 0.3.1 wrote it, with that release's description of the shapes document (SD-26).
+  const dir = path.join(ROOT, "tests", "fixtures", "written-by-0.3.1");
+  const documents = fs.readdirSync(dir).sort().map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), "utf8") }));
+  const studio = await openStudio(host, { type: "metamodel-studio:open", protocol: 1, address: ADDRESS, base: BASE, revision: { number: 1, documents } });
+  const ready = await last(host, "ready");
+  assert.equal(ready.changed, false);
+  assert.deepEqual(kinds(ready.problems), ["version"]);
+  assert.match(ready.problems[0].message, /words its own descriptions of these documents differently from revision 1/);
+
+  await studio.locator("#hostBar button", { hasText: "Use version 1.0.1" }).click();
+  await host.page.waitForFunction(() => window.__replies.at(-1).type === "state" && window.__replies.at(-1).problems.length === 0);
+  await collect(host);
+  const shapes = (await last(host, "files")).files.find((f) => f.name === "operations-shapes.ttl").text;
+  assert.doesNotMatch(shapes, /A relationship type with no rules is not constrained/);
+  await clean(host);
+});
+
 test("a revision with statements the studio cannot hold is refused, with what it would drop (SReq 14.5)", async (t) => {
   const host = await hostPage(t);
   if (!host) return;

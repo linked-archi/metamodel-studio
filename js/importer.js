@@ -233,44 +233,81 @@
   }
 
   /**
+   * Returns the statements of `from` that `to` lacks: how many, and up to `limit` of them to read, statements about a
+   * named resource first. A statement that `from` has more often than `to` counts once for each time more.
+   */
+  function difference(from, to, prefixes, limit) {
+    const lines = [];
+    let count = 0;
+    for (const [key, hit] of from) {
+      const n = hit.count - ((to.get(key) || {}).count || 0);
+      if (n <= 0) continue;
+      count += n;
+      lines.push([hit.quad.subject.termType === "BlankNode" ? 1 : 0, readable(hit.quad, prefixes)]);
+    }
+    lines.sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0));
+    return { count, examples: lines.slice(0, limit).map((x) => x[1]) };
+  }
+
+  /** Removes the statements that `pick` chooses from `all`, and returns them in a map of their own. */
+  function takeOut(all, pick) {
+    const taken = new Map();
+    for (const [key, hit] of all) {
+      if (!pick(hit.quad)) continue;
+      taken.set(key, hit);
+      all.delete(key);
+    }
+    return taken;
+  }
+
+  /** Returns how many statements to list to read: `options.limit`, or 20 when the options do not give one. */
+  function limitOf(options) {
+    return options && options.limit !== undefined ? options.limit : 20;
+  }
+
+  /** Compares two sets of statements as compareDocuments() compares two sets of documents. */
+  function compareStatements(left, right, prefixes, limit) {
+    const missing = difference(left, right, prefixes, limit);
+    const extra = difference(right, left, prefixes, limit);
+    return { same: missing.count === 0 && extra.count === 0, missing, extra };
+  }
+
+  /**
    * Whether documents `b` state exactly what documents `a` do (SD-23): the same statements, a document's blank nodes
    * compared by what they say and lists in their order. `missing` counts the statements of `a` that `b` lacks and
    * `extra` those of `b` that `a` lacks, each with up to `options.limit` (20) of them to read, statements about a
    * named resource first. A document that does not parse throws, naming it.
    */
   function compareDocuments(a, b, options) {
-    const limit = options && options.limit !== undefined ? options.limit : 20;
     const prefixes = {};
-    const left = statements(a, prefixes);
-    const right = statements(b, prefixes);
-    const difference = (from, to) => {
-      const lines = [];
-      let count = 0;
-      for (const [key, hit] of from) {
-        const n = hit.count - ((to.get(key) || {}).count || 0);
-        if (n <= 0) continue;
-        count += n;
-        lines.push([hit.quad.subject.termType === "BlankNode" ? 1 : 0, readable(hit.quad, prefixes)]);
-      }
-      lines.sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0));
-      return { count, examples: lines.slice(0, limit).map((x) => x[1]) };
-    };
-    const missing = difference(left, right);
-    const extra = difference(right, left);
-    return { same: missing.count === 0 && extra.count === 0, missing, extra };
+    return compareStatements(statements(a, prefixes), statements(b, prefixes), prefixes, limitOf(options));
   }
 
   /**
    * Import documents and generate them again (SD-23): what importTurtle() gives, the generated Turtle documents as
-   * `files`, and whether they state exactly what the documents did. When `same` is false, editing the project and
-   * generating it would drop the `missing` statements, which the project cannot hold (README, Starting points),
-   * or write the `extra` ones.
+   * `files`, and whether they state what the documents did. When `same` is false, editing the project and generating
+   * it would drop the `missing` statements, which the project cannot hold (README, Starting points), or write the
+   * `extra` ones.
+   *
+   * The comparison leaves out the descriptions that the studio writes in its own words (generator.ownDescriptions),
+   * because another release may word them differently (SD-26). Generating replaces them with this release's wording.
+   * `reworded` counts the documents' descriptions that generating replaces, with up to `options.limit` of them to
+   * read, as the documents have them.
    */
   function roundTrip(documents, options) {
     const imported = importTurtle(documents, options);
     const files = generator.generate(imported.project).filter((f) => /\.ttl$/.test(f.name));
-    const diff = compareDocuments(documents, files.map((f) => ({ name: f.name, text: f.content })), options);
-    return Object.assign(imported, { files, same: diff.same, missing: diff.missing, extra: diff.extra });
+    const prefixes = {};
+    const left = statements(documents, prefixes);
+    const right = statements(files.map((f) => ({ name: f.name, text: f.content })), prefixes);
+    const described = new Set(generator.ownDescriptions(imported.project));
+    const own = (q) => q.predicate.value === DCT + "description" && q.subject.termType === "NamedNode" && described.has(q.subject.value);
+    const leftOwn = takeOut(left, own);
+    const rightOwn = takeOut(right, own);
+    const limit = limitOf(options);
+    const diff = compareStatements(left, right, prefixes, limit);
+    const reworded = difference(leftOwn, rightOwn, prefixes, limit);
+    return Object.assign(imported, { files, same: diff.same, missing: diff.missing, extra: diff.extra, reworded });
   }
 
   /** What each type of term is to a revision of a set: a type, a field, a viewpoint or a concept. */

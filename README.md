@@ -271,6 +271,9 @@ frame.contentWindow!.postMessage(open, location.origin, [channel.port2]);
 Without `revision`, the studio opens a new extension, pinned to the base, at
 `<address><extension>/<language version>/`. With one, it opens the revision's documents when importing them and
 generating them again states exactly what they do, and otherwise says how many statements that would drop and add.
+The comparison leaves out the descriptions that the studio writes in its own words: those of the viewpoint catalog,
+of the metamodel and of every document but the ontology. A later release may word them differently, so a revision
+that an earlier release wrote still opens, and its next revision takes the current wording.
 After each change it sends `state`: whether the project changed, and what stops the files, each with a `kind` the
 application can put in its own words, such as a revision's documents unchanged, changed under the version it
 published (with the next version to use), or no longer defining a type it had. `host.d.ts` in the package has every

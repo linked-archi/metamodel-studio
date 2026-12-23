@@ -19,7 +19,9 @@ sets* (*In a host's page* in `README.md`). Both follow platform decisions PD-16 
 2. **What the consumers read decides.** The kernel checks (`tests/kernel/`) load every generated set the way
    la-gram does and compare what the kernel reads with the project: shapes, lines, line ends, colours, proposal
    orders, permitted pairs, completeness.
-3. **The studio's own output round-trips.** Generate, import and generate again gives the same graphs. Importing a
+3. **The studio's own output round-trips.** Generate, import and generate again gives the same graphs. A set that
+   an earlier release wrote must round-trip too, apart from the descriptions the studio writes in its own words,
+   because a host opens a stored revision only when it does. The sets in `tests/fixtures/` check this. Importing a
    published set keeps what the project model can hold; *Starting points* in `README.md` says what it leaves out.
 4. **The browser app needs no build.** Plain scripts and the vendored N3.js browser bundle; it runs from disk or
    from any static host. Development tools (Vitest, the kernel package, Playwright) are development dependencies
@@ -44,6 +46,7 @@ sets* (*In a host's page* in `README.md`). Both follow platform decisions PD-16 
 - **Generated and copied files are not edited by hand:**
   - `templates/templates.js` is written by `npm run templates`;
   - `fixtures/` holds byte-identical copies of published documents, refreshed by `npm run fixtures`;
+  - `tests/fixtures/written-by-<release>/` holds a set as that release wrote it, and is never generated again;
   - `vendor/n3.min.js` is N3.js's browser bundle, at the version the kernel pins (2.13.12).
 - **Comments** say why, and name the requirement (SReq n.m) or design decision (SD-n) behind a choice.
 - **No working notes.** Don't add `.agents/`, `.kiro/`, `todo/`, plan or proposal files.
@@ -84,6 +87,7 @@ tests/studio.test.js      Node checks, no dependencies
 tests/package.test.js     the packages built, installed from their tarball and run; the demo site
 tests/test_metamodel_studio.py  RDF and SHACL checks with independent tooling
 tests/kernel/             what la-gram and the workspace read from generated sets, through the kernel
+tests/fixtures/           sets earlier releases wrote, which this one still opens
 tests/ui/                 the page in a browser: drags, menus and keys
 vendor/n3.min.js          N3.js browser bundle
 .github/workflows/        CI, releases and the demo on GitHub Pages
