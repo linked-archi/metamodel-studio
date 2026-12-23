@@ -836,6 +836,17 @@ test("a set at a workspace's address keeps its slug, from its files' names, and 
   assert.deepEqual(again.files.map((f) => f.content), rt.files.map((f) => f.content));
 });
 
+test("import turns a file name that is not a valid slug into one, so the checks accept the imported set (SD-23)", () => {
+  // The base address ends in a version, so a slug taken from it would be 1.0.
+  for (const [file, slug] of [["MyMetamodel", "mymetamodel"], ["Service_Operations.v2", "service-operations.v2"]]) {
+    const documents = turtle(operations()).map((d) => ({ name: d.name.replace("operations", file), text: d.text }));
+    assert.ok(documents.some((d) => d.name === `${file}-onto.ttl`));
+    const imported = importer.importTurtle(documents).project;
+    assert.equal(imported.meta.slug, slug);
+    assert.deepEqual(lint(imported).filter((i) => i.level === "error"), []);
+  }
+});
+
 test("the published ArchiMate 4.0 is not generated again as it was: import drops what the project cannot hold (SD-23)", () => {
   const docs = ["archimate4-metamodel.ttl", "archimate4-onto.ttl", "archimate4-relationship-shapes.ttl", "archimate4-tax.ttl", "archimate4-viewpoints.ttl", "archimate4-notation.ttl"]
     .map((f) => fixture(`archimate4/${f}`));

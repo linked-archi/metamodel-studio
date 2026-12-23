@@ -503,9 +503,11 @@
     m.prefix = prefix;
     // The slug names the files, `<slug>-onto.ttl`, and the manifest names the ontology's file: the ontology's file
     // name gives it back, so the set is generated again as it was (SD-23). An address that ends in a version, as a
-    // workspace's sets do, would give the version. Without such a file name, the base IRI's last part.
+    // workspace's sets do, would give the version. Without such a file name, the base IRI's last part. Either can
+    // have capital letters or underscores, which the checks refuse in a slug, so both are turned into a valid one.
     const ontologyFile = /(?:^|[\\/])([A-Za-z0-9][A-Za-z0-9._-]*)-onto\.ttl$/.exec(g.ontologyFiles.get(ontologyIri) || "");
-    m.slug = ontologyFile ? ontologyFile[1] : (baseIri.replace(/\/$/, "").split("/").pop() || prefix).toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
+    const setName = ontologyFile ? ontologyFile[1] : baseIri.replace(/\/$/, "").split("/").pop() || prefix;
+    m.slug = setName.toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
     m.lang = lang;
     const own = core.namespaces(project);
     const ownNs = { concept: own[prefix], taxonomy: own[prefix + "tax"], viewpoint: own[prefix + "vp"], notation: own[prefix + "not"] };
