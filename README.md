@@ -295,16 +295,16 @@ release's:
 
 From 0.3.0 the npm package is on npm as `@linked.archi/metamodel-studio`, the same file as the release's
 (*The studio's package on npm*). npm also installs it from the release's address, with no registry and no token:
-`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.1/linked.archi-metamodel-studio-0.3.1.tgz`.
+`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.2/linked.archi-metamodel-studio-0.3.2.tgz`.
 
 ```bash
-npm install --global @linked.archi/metamodel-studio@0.3.1
+npm install --global @linked.archi/metamodel-studio@0.3.2
 la-studio template cloudplatform -o cloudplatform.studio.json
 la-studio generate cloudplatform.studio.json -o out/
 la-studio serve                          # the page, at http://127.0.0.1:8000/
 ```
 
-In a project, `npm install @linked.archi/metamodel-studio@0.3.1` gives the engine, as the page has it in
+In a project, `npm install @linked.archi/metamodel-studio@0.3.2` gives the engine, as the page has it in
 `window.LAStudio`:
 
 ```js
