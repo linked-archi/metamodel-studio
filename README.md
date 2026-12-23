@@ -372,9 +372,22 @@ every push to `main` and every pull request (*Releases and the demo*).
 
 The `@linked.archi/metamodel-engine` package on npm provides typed `core`, `generator`, `importer`
 and `lint` exports over the same engine the standalone Studio uses. Install it with
-`npm install @linked.archi/metamodel-engine@0.1.0`, or an archive `npm run build:engine` packs with
-`npm install ./dist/linked.archi-metamodel-engine-0.1.0.tgz`. The package resolves N3 from its pinned
+`npm install @linked.archi/metamodel-engine@0.1.1`, or an archive `npm run build:engine` packs with
+`npm install ./dist/linked.archi-metamodel-engine-0.1.1.tgz`. The package resolves N3 from its pinned
 dependency. Set `LA_STUDIO_ENGINE` to its installed `index.cjs` to run the Studio kernel suite on it.
+
+Version 0.1.1 of the package is the engine of Studio 0.3.3, and version 0.1.0 is the engine of Studio
+0.2.0. Version 0.1.0 writes the same documents as Studio 0.2.0 to 0.3.1, and version 0.1.1 writes the
+same documents as Studio 0.3.2 and 0.3.3.
+
+An application that writes a revision with the engine and then opens it in the studio's page (*In a
+host's page*) needs the engine version that writes the same documents as the page's release. Install
+that version with `npm install --save-exact`, so that a later version does not replace it. With another
+engine version, some of the descriptions that the studio writes in its own words can differ. A page of
+Studio 0.3.3 then asks for a new document version, even when nothing else has changed. A page of Studio
+0.3.0 to 0.3.2 refuses to open the revision. The page also writes a project's parts in the order that
+import gives them, which can differ from the order in which they were made. To store a revision that the
+page opens as unchanged, store the documents that `importer.roundTrip(documents).files` returns.
 
 ### Publish the shared engine
 
@@ -384,21 +397,33 @@ the Studio lockfile and prepare the public archive.
 ```sh
 npm ci
 npm run build:engine -- --public-npm dist/npm
-shasum -a 256 dist/npm/linked.archi-metamodel-engine-0.1.0.tgz
+shasum -a 256 dist/npm/linked.archi-metamodel-engine-0.1.1.tgz
 ```
 
 Install the archive in a clean consumer and run the Studio kernel checks with `LA_STUDIO_ENGINE`
 pointing to its installed `index.cjs`. Record the source revision and digest. After approval,
-publish the exact archive with an account that can publish in `@linked.archi`.
+publish the exact archive with an account that can publish in `@linked.archi`; npm asks for the
+second factor. npm keeps the path of the published file in the version's public metadata, so publish
+a copy from a folder whose path names nothing personal.
 
 ```sh
 npm login --scope=@linked.archi --registry=https://registry.npmjs.org/
-npm publish ./dist/npm/linked.archi-metamodel-engine-0.1.0.tgz --ignore-scripts --access public \
+npm whoami --registry=https://registry.npmjs.org/
+mkdir -p /tmp/metamodel-engine/registry
+cp dist/npm/linked.archi-metamodel-engine-0.1.1.tgz /tmp/metamodel-engine/
+cd /tmp/metamodel-engine
+npm publish ./linked.archi-metamodel-engine-0.1.1.tgz --ignore-scripts --access public \
   --registry=https://registry.npmjs.org/
 ```
 
-Download that exact version from npm, compare the archive digest and repeat the kernel checks
-on a clean registry install. The engine is the eighth package in the Phase C release order.
+Then download that version from npm, check that it is the same file, and repeat the kernel checks
+on a clean install from the registry. The engine is the eighth package in the Phase C release order.
+
+```sh
+npm pack @linked.archi/metamodel-engine@0.1.1 --ignore-scripts --pack-destination registry \
+  --registry=https://registry.npmjs.org/
+cmp linked.archi-metamodel-engine-0.1.1.tgz registry/linked.archi-metamodel-engine-0.1.1.tgz
+```
 
 ### The studio's package on npm
 
