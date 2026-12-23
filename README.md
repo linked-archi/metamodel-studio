@@ -298,16 +298,16 @@ release's:
 
 From 0.3.0 the npm package is on npm as `@linked.archi/metamodel-studio`, the same file as the release's
 (*The studio's package on npm*). npm also installs it from the release's address, with no registry and no token:
-`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.3/linked.archi-metamodel-studio-0.3.3.tgz`.
+`npm install --global https://github.com/linked-archi/metamodel-studio/releases/download/v0.3.4/linked.archi-metamodel-studio-0.3.4.tgz`.
 
 ```bash
-npm install --global @linked.archi/metamodel-studio@0.3.3
+npm install --global @linked.archi/metamodel-studio@0.3.4
 la-studio template cloudplatform -o cloudplatform.studio.json
 la-studio generate cloudplatform.studio.json -o out/
 la-studio serve                          # the page, at http://127.0.0.1:8000/
 ```
 
-In a project, `npm install @linked.archi/metamodel-studio@0.3.3` gives the engine, as the page has it in
+In a project, `npm install @linked.archi/metamodel-studio@0.3.4` gives the engine, as the page has it in
 `window.LAStudio`:
 
 ```js
@@ -379,7 +379,7 @@ of its own. The studio's package gives the same engine to Node, but a bundler ca
 it reads its copy of N3 from a file. The engine package takes N3 from npm, as its one dependency.
 
 ```bash
-npm install --save-exact @linked.archi/metamodel-engine@0.1.1
+npm install --save-exact @linked.archi/metamodel-engine@0.3.4
 ```
 
 From 0.3.4 the engine is released with the studio and has the studio's version:
@@ -394,7 +394,7 @@ An application that writes a revision with the engine and then opens it in the s
 host's page*) needs the engine version that writes the same documents as the page's release. Install
 that version with `npm install --save-exact`, so that a later version does not replace it. With another
 engine version, some of the descriptions that the studio writes in its own words can differ. A page of
-Studio 0.3.3 then asks for a new document version, even when nothing else has changed. A page of Studio
+Studio 0.3.3 or later then asks for a new document version, even when nothing else has changed. A page of Studio
 0.3.0 to 0.3.2 refuses to open the revision. The page also writes a project's parts in the order that
 import gives them, which can differ from the order in which they were made. To store a revision that the
 page opens as unchanged, store the documents that `importer.roundTrip(documents).files` returns.
