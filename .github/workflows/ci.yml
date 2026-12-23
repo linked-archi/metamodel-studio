@@ -1,5 +1,6 @@
 # Every push to main and every pull request: the Node and Python checks, the command line, the demo site and
-# packages built from this revision (README, Releases and the demo; SD-19), and the kernel checks.
+# packages built from this revision (README, Releases and the demo; SD-19), the kernel checks, and the engine package
+# installed in an empty project (SD-27).
 #
 # The page's checks (npm run test:ui) run locally only, because they need a browser.
 name: CI
@@ -44,11 +45,14 @@ jobs:
       - name: The demo site and the packages build
         run: npm run build
 
-      # Last, so the steps above show that the page, the command line and npm test need no packages. npm ci installs
-      # the kernel from npm at the exact version package.json names (SReq 9.5, SD-7), Vitest, and Playwright without
-      # a browser.
+      # After the steps above, which show that the page, the command line and npm test need no packages. npm ci
+      # installs the kernel from npm at the exact version package.json names (SReq 9.5, SD-7), Vitest, TypeScript, and
+      # Playwright without a browser.
+      - run: npm ci
+
       - name: What la-gram and the workspace read from the output, through the kernel
-        run: |
-          npm ci
-          npm run test:kernel
-          npm run build:engine
+        run: npm run test:kernel
+
+      # The same checks release.yml runs on the archive it stages on npm.
+      - name: The engine package, packed and installed in an empty project
+        run: npm run test:engine

@@ -59,7 +59,8 @@ sets* (*In a host's page* in `README.md`). Both follow platform decisions PD-16 
   development dependency, with the installed Chrome or Playwright's Chromium).
 - **Releases:** GitHub Actions; the npm package packed by npm, the zip by `js/zip.js`. Nothing to install for
   either. The release workflow stages the npm package on npm by trusted publishing, as the kernel's does; a
-  maintainer approves it there (*The studio's package on npm* in `README.md`).
+  maintainer approves it there (*The studio's package on npm* in `README.md`). It stages the engine package too, at
+  the studio's version, so `packages/engine/package.json` names none.
 
 ## File structure
 
@@ -79,7 +80,7 @@ js/zip.js                 .zip export
 scripts/cli.js            command line, la-studio
 scripts/page.js           the page's files, and the server la-studio serve runs
 scripts/build.js          the demo site and both packages, into dist/ (npm run build)
-scripts/pack-engine.js    the standalone typed engine archive (npm run build:engine)
+scripts/pack-engine.js    the engine package, at the studio's version, into dist/ (npm run build:engine)
 scripts/build-templates.js  templates/templates.js from fixtures/
 scripts/sync-fixtures.mjs   fixtures/ from the installed kernel package
 fixtures/                 copies of published documents (core, ArchiMate 4.0)
@@ -87,6 +88,7 @@ tests/studio.test.js      Node checks, no dependencies
 tests/package.test.js     the packages built, installed from their tarball and run; the demo site
 tests/test_metamodel_studio.py  RDF and SHACL checks with independent tooling
 tests/kernel/             what la-gram and the workspace read from generated sets, through the kernel
+tests/engine/             the engine package, installed in an empty project and used there by a TypeScript program
 tests/fixtures/           sets earlier releases wrote, which this one still opens
 tests/ui/                 the page in a browser: drags, menus and keys
 vendor/n3.min.js          N3.js browser bundle
@@ -96,7 +98,8 @@ vendor/n3.min.js          N3.js browser bundle
 ## Finishing a change
 
 1. **Tests.** `npm test` and `python3 -m unittest discover -s tests`. After `npm install`, `npm run test:kernel`,
-   and for a change to the page `npm run test:ui`. A fixed bug gets a test that fails without the fix.
+   `npm run test:engine` for a change to the engine or its package, and for a change to the page `npm run test:ui`.
+   A fixed bug gets a test that fails without the fix.
 2. **Templates.** `npm run templates` when the importer, the generator, the project model or `fixtures/` changed.
    A test fails while the committed templates are stale.
 3. **`README.md`**: what the change does for a user.

@@ -147,7 +147,8 @@ ${code([`npm install --global ${url}`, "la-studio template cloudplatform -o clou
 <p>Or in a project, for the engine:</p>
 ${code([`npm install ${url}`])}
 ${code(['const fs = require("fs");', `const { core, generator, lint } = require("${PKG.name}");`, "", 'const project = core.normalize(JSON.parse(fs.readFileSync("cloudplatform.studio.json", "utf8")));', "for (const f of generator.generate(project)) fs.writeFileSync(f.name, f.content);", "console.log(lint.lint(project));"])}
-<p>The engine's calls may still change: it becomes a package of its own.</p>
+<p>The engine's calls may still change. For an application that runs in the browser, the engine is also a package of
+its own on npm, <a href="https://www.npmjs.com/package/@linked.archi/metamodel-engine">@linked.archi/metamodel-engine</a>.</p>
 </section>
 
 <section>

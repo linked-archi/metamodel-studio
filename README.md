@@ -319,8 +319,8 @@ for (const f of generator.generate(project)) fs.writeFileSync(f.name, f.content)
 console.log(lint.lint(project));
 ```
 
-Up to 0.2.0 the package was `linked-archi-metamodel-studio`. Its calls may still change: the engine becomes a
-package of its own.
+Up to 0.2.0 the package was `linked-archi-metamodel-studio`. Its calls may still change. The engine is also a
+package of its own, with TypeScript types, for an application that runs in the browser (*The engine package*).
 
 ## Layout
 
@@ -341,7 +341,7 @@ package of its own.
 | `scripts/build.js` | The demo site and both packages, into `dist/` |
 | `scripts/sync-fixtures.mjs` | Refreshes `fixtures/` from the kernel's copies of the published documents |
 | `fixtures/` | Published documents, byte for byte: core, core-vis and ArchiMate 4.0 (`fixtures/README.md`) |
-| `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked.archi/kernel`), `ui/` (the page in a browser) |
+| `tests/` | `studio.test.js` (Node), `package.test.js` (the packages built, installed and run), `test_metamodel_studio.py` (Python), `kernel/` (through `@linked.archi/kernel`), `engine/` (the engine package, installed and used), `ui/` (the page in a browser) |
 | `vendor/n3.min.js` | [N3.js](https://github.com/rdfjs/N3.js) 2.13.12, its browser bundle, MIT (`vendor/N3-LICENSE.md`) |
 | `.github/workflows/` | CI, releases and the demo (*Releases and the demo*) |
 | `AGENTS.md` | Principles, code conventions and the checklist for finishing a change, for people and coding agents |
@@ -358,7 +358,8 @@ npm run test:ui                                  # drags, menus and keys, in Chr
 npm run fixtures                                 # refresh fixtures/ from the kernel (-- --check compares)
 npm run templates                                # after changing the importer, generator or fixtures
 npm run build                                    # the demo site and both packages, into dist/
-npm run build:engine                             # the standalone TypeScript engine archive, into dist/
+npm run build:engine                             # the engine package, into dist/
+npm run test:engine                              # the engine package, installed in an empty project and used there
 npm run serve                                    # the page, at http://127.0.0.1:8000/
 ```
 
@@ -367,18 +368,27 @@ A test fails when the committed templates are stale. The kernel checks need Node
 names; `fixtures/` are that release's copies. The page's checks need Playwright and a
 browser, so they run locally, and skip without them.
 
-CI runs `npm test`, the Python tests, the command line, the build and the kernel checks on
-every push to `main` and every pull request (*Releases and the demo*).
+CI runs `npm test`, the Python tests, the command line, the build, the kernel checks and the engine
+package's checks on every push to `main` and every pull request (*Releases and the demo*).
 
-The `@linked.archi/metamodel-engine` package on npm provides typed `core`, `generator`, `importer`
-and `lint` exports over the same engine the standalone Studio uses. Install it with
-`npm install @linked.archi/metamodel-engine@0.1.1`, or an archive `npm run build:engine` packs with
-`npm install ./dist/linked.archi-metamodel-engine-0.1.1.tgz`. The package resolves N3 from its pinned
-dependency. Set `LA_STUDIO_ENGINE` to its installed `index.cjs` to run the Studio kernel suite on it.
+### The engine package
 
-Version 0.1.1 of the package is the engine of Studio 0.3.3, and version 0.1.0 is the engine of Studio
-0.2.0. Version 0.1.0 writes the same documents as Studio 0.2.0 to 0.3.1, and version 0.1.1 writes the
-same documents as Studio 0.3.2 and 0.3.3.
+`@linked.archi/metamodel-engine` on npm is the engine without the page: typed `core`, `generator`, `importer` and
+`lint` exports, over the same modules that the page and the command line run. It is for an application with screens
+of its own. The studio's package gives the same engine to Node, but a bundler cannot build it for a browser, because
+it reads its copy of N3 from a file. The engine package takes N3 from npm, as its one dependency.
+
+```bash
+npm install --save-exact @linked.archi/metamodel-engine@0.1.1
+```
+
+From 0.3.4 the engine is released with the studio and has the studio's version:
+
+| Engine | Writes the same documents as |
+|---|---|
+| 0.3.4 and later | Studio at the same version |
+| 0.1.1 | Studio 0.3.2 and 0.3.3 |
+| 0.1.0 | Studio 0.2.0 to 0.3.1 |
 
 An application that writes a revision with the engine and then opens it in the studio's page (*In a
 host's page*) needs the engine version that writes the same documents as the page's release. Install
@@ -389,41 +399,9 @@ Studio 0.3.3 then asks for a new document version, even when nothing else has ch
 import gives them, which can differ from the order in which they were made. To store a revision that the
 page opens as unchanged, store the documents that `importer.roundTrip(documents).files` returns.
 
-### Publish the shared engine
-
-The engine release version is in `packages/engine/package.json`. From the reviewed source, use
-the Studio lockfile and prepare the public archive.
-
-```sh
-npm ci
-npm run build:engine -- --public-npm dist/npm
-shasum -a 256 dist/npm/linked.archi-metamodel-engine-0.1.1.tgz
-```
-
-Install the archive in a clean consumer and run the Studio kernel checks with `LA_STUDIO_ENGINE`
-pointing to its installed `index.cjs`. Record the source revision and digest. After approval,
-publish the exact archive with an account that can publish in `@linked.archi`; npm asks for the
-second factor. npm keeps the path of the published file in the version's public metadata, so publish
-a copy from a folder whose path names nothing personal.
-
-```sh
-npm login --scope=@linked.archi --registry=https://registry.npmjs.org/
-npm whoami --registry=https://registry.npmjs.org/
-mkdir -p /tmp/metamodel-engine/registry
-cp dist/npm/linked.archi-metamodel-engine-0.1.1.tgz /tmp/metamodel-engine/
-cd /tmp/metamodel-engine
-npm publish ./linked.archi-metamodel-engine-0.1.1.tgz --ignore-scripts --access public \
-  --registry=https://registry.npmjs.org/
-```
-
-Then download that version from npm, check that it is the same file, and repeat the kernel checks
-on a clean install from the registry. The engine is the eighth package in the Phase C release order.
-
-```sh
-npm pack @linked.archi/metamodel-engine@0.1.1 --ignore-scripts --pack-destination registry \
-  --registry=https://registry.npmjs.org/
-cmp linked.archi-metamodel-engine-0.1.1.tgz registry/linked.archi-metamodel-engine-0.1.1.tgz
-```
+`npm run build:engine` packs the package. `npm run test:engine` packs it too, and installs it in an empty project.
+There it compiles a TypeScript program against the package (`tests/engine/consumer.cts`) and runs it, and runs the
+kernel checks on the installed engine. Set `LA_ENGINE_ARCHIVE` to check an archive that is already packed.
 
 ### The studio's package on npm
 
@@ -435,31 +413,39 @@ publishing, with provenance: npm takes the run's OIDC token for this repository,
 version: the reviewer of the environment `npm` approves the run, then a maintainer the staged version on npm, with
 two-factor authentication. A version with a label, such as `0.4.0-rc.1`, goes under the dist-tag `next`.
 
-Once, before the first release through the workflow:
+The engine package (*The engine package*) is released by the same workflow, at the same version. The job `engine`
+packs it and runs `npm run test:engine` on the archive before the GitHub release is made. The job `npm` then stages
+that archive as it stages the studio's. Each package is staged by a job of its own, so when npm refuses one, *Re-run
+failed jobs* stages that one again. The engine package is on npm only, not on the GitHub release.
+
+Once, before the first release of a package through the workflow:
 
 1. On GitHub, in the repository's *Settings*, by a maintainer: *Environments*, `npm`, with a required reviewer and
    the deployment tag pattern `v*` only; with one maintainer, clear *Prevent self-review*. And *Rules ›
    Rulesets*, `release tags`: the tags `v*`, which only maintainers may create, move or delete.
-2. On npm, the package's *Settings › Trusted publishing*: GitHub Actions, the organization `linked-archi`, the
+2. On npm, each package's *Settings › Trusted publishing*: GitHub Actions, the organization `linked-archi`, the
    repository `metamodel-studio`, the workflow `release.yml` and the environment `npm`. Under *Allowed actions*,
    leave *Allow npm publish* and *Allow npm dist-tag* unchecked: `npm stage publish` is all the workflow runs. Or
    `npm trust github @linked.archi/metamodel-studio --file release.yml --repo linked-archi/metamodel-studio --env npm
-   --allow-stage-publish`. A configuration no release has used expires 48 hours after it is made: add it just
-   before the release, or delete it and add it again.
+   --allow-stage-publish`, and the same with `@linked.archi/metamodel-engine`. A configuration no release has used
+   expires 48 hours after it is made: add it just before the release, or delete it and add it again.
 
 Each release, once its tag is pushed (*Releases and the demo*):
 
 1. **The run's approval.** In *Actions*, the run waits at `npm` for the environment's reviewer: *Review
-   deployments*, then approve. The `release` job's summary gives the npm package's SHA-256 and integrity.
-2. **npm's approval**, with two-factor authentication: the package's *Staged Packages* tab on npmjs.com,
-   *Approve*; or `npm stage list @linked.archi/metamodel-studio` for its id, then `npm stage approve <stage-id>`.
-   Until then `npm install @linked.archi/metamodel-studio@<version>` finds nothing.
-3. **Checked:** `npm view @linked.archi/metamodel-studio@<version> dist.integrity` says the integrity of the run's
-   summary, and the version's page on npmjs.com shows its provenance.
+   deployments*, then approve. One review admits the jobs of both packages. The run's summary gives each package's
+   SHA-256 and integrity.
+2. **npm's approval** of each package, with two-factor authentication: the package's *Staged Packages* tab on
+   npmjs.com, *Approve*; or `npm stage list @linked.archi/metamodel-studio` for its id, then `npm stage approve
+   <stage-id>`. The same for `@linked.archi/metamodel-engine`. Until then `npm install
+   @linked.archi/metamodel-studio@<version>` finds nothing.
+3. **Checked**, for each package: `npm view @linked.archi/metamodel-studio@<version> dist.integrity` says the
+   integrity of the run's summary, and the version's page on npmjs.com shows its provenance.
 
 `0.3.0` was staged by hand on 2026-12-16, from the release's file, and approved on npm: the same bytes, without
 provenance, since its tag's workflow had no `npm` job. `0.0.0-stage` is npm's own placeholder, made when a
-package's first version is staged. `0.3.1` is the first release through the workflow.
+package's first version is staged. `0.3.1` is the first release through the workflow. The engine's `0.1.0` and
+`0.1.1` were published by hand, without provenance; `0.3.4` is its first release through the workflow.
 
 ## Releases and the demo
 
@@ -467,8 +453,8 @@ Three GitHub Actions workflows, in `.github/workflows/`:
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `ci.yml` | every push to `main`, every pull request | the Node and Python checks, the command line, the build, and the kernel checks |
-| `release.yml` | a tag `v<major>.<minor>.<patch>` | the standalone Studio's npm tarball and zip at the tag's version, attached to a GitHub release with generated notes, followed by the demo, and the same npm tarball staged on npm (*The studio's package on npm*) |
+| `ci.yml` | every push to `main`, every pull request | the Node and Python checks, the command line, the build, the kernel checks, and the engine package installed in an empty project |
+| `release.yml` | a tag `v<major>.<minor>.<patch>` | the standalone Studio's npm tarball and zip at the tag's version, attached to a GitHub release with generated notes, followed by the demo, and the same npm tarball and the engine package staged on npm (*The studio's package on npm*) |
 | `demo.yml` | each release, and by hand | the page on GitHub Pages, with the release's two files under `packages/`; by hand, a development build of the branch chosen |
 
 `package.json`'s `version` is the next release's. To release, tag and push the tag, then set
